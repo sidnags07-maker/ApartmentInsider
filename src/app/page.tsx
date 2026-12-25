@@ -7,6 +7,12 @@ export default async function Home() {
   // getClaims() verifies the token's signature, so this can't be faked with an edited cookie.
   const { data } = await supabase.auth.getClaims();
   const email = data?.claims?.email as string | undefined;
+  const userId = data?.claims?.sub;
+
+  // Read this user's row from our profiles table (RLS lets logged-in users read profiles).
+  const { data: profile } = userId
+    ? await supabase.from("profiles").select("name").eq("id", userId).single()
+    : { data: null };
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
@@ -17,6 +23,11 @@ export default async function Home() {
         <>
           <p>
             Logged in as <strong>{email}</strong>
+          </p>
+          <p className="text-sm text-gray-500">
+            {profile
+              ? `Profile found: ${profile.name ?? "(no name)"}`
+              : "No profile row found"}
           </p>
           <form action="/auth/signout" method="post">
             <button className="rounded-md border border-gray-300 px-4 py-2">
