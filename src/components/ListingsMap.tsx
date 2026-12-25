@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { bedsLabel, milesLabel, priceDrop, shortPrice } from "@/lib/format";
+import { bedsLabel, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_ICON, MODE_NAME, priceDrop, shortPrice } from "@/lib/format";
+import type { Commutes, Mode } from "@/lib/commute/types";
 
 export type MapListing = {
   id: string;
@@ -25,6 +26,7 @@ export type MapListing = {
   lat: number;
   lng: number;
   distance_m: number | null;
+  commute?: Commutes; // only for the closest results, and only when logged in
 };
 
 export type Office = { lat: number; lng: number; radiusM: number };
@@ -291,6 +293,14 @@ function buildPopup(l: MapListing): HTMLElement {
   root.append(el("div", "text-gray-500", l.address));
   if (l.distance_m != null) {
     root.append(el("div", "text-blue-700", `${milesLabel(l.distance_m)} from your office (straight line)`));
+  }
+  for (const [mode, leg] of Object.entries(l.commute ?? {}) as [Mode, Commutes[Mode]][]) {
+    if (leg === undefined) continue;
+    const text = leg === null
+      ? `${MODE_ICON[mode]} No ${MODE_NAME[mode]} route`
+      : `${MODE_ICON[mode]} ${minutesLabel(leg.minutes)} by ${MODE_NAME[mode]}${mode === "transit" ? " (weekday 8:30am)" : ""}`;
+    if (mode === "walk" && leg && leg.minutes > MAX_WALK_MINUTES) continue;
+    root.append(el("div", "text-gray-800", text));
   }
 
   const drop = priceDrop(l.price_monthly, l.price_history);

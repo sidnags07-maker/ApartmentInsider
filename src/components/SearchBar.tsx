@@ -15,6 +15,8 @@ type Props = {
     radius: number;
     maxPrice: number | null;
     minBeds: number | null;
+    hasCar: boolean;
+    sort: "commute" | "distance";
   };
 };
 
@@ -30,6 +32,8 @@ export default function SearchBar({ initial }: Props) {
   const [radius, setRadius] = useState(String(initial.radius));
   const [maxPrice, setMaxPrice] = useState(initial.maxPrice ? String(initial.maxPrice) : "");
   const [minBeds, setMinBeds] = useState(initial.minBeds != null ? String(initial.minBeds) : "");
+  const [hasCar, setHasCar] = useState(initial.hasCar);
+  const [sort, setSort] = useState(initial.sort);
   const [error, setError] = useState<string | null>(null);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,6 +112,8 @@ export default function SearchBar({ initial }: Props) {
     });
     if (maxPrice) params.set("maxPrice", maxPrice);
     if (minBeds) params.set("minBeds", minBeds);
+    params.set("car", hasCar ? "1" : "0");
+    if (sort === "distance") params.set("sort", "distance");
     setSuggestions([]);
     router.push(`/?${params}`);
   }
@@ -166,6 +172,16 @@ export default function SearchBar({ initial }: Props) {
         <option value="1">1+ bd</option>
         <option value="2">2+ bd</option>
         <option value="3">3+ bd</option>
+      </select>
+
+      <label className={`${input} flex cursor-pointer items-center gap-2`}>
+        <input type="checkbox" checked={hasCar} onChange={(e) => setHasCar(e.target.checked)} />
+        🚗 I have a car
+      </label>
+
+      <select value={sort} onChange={(e) => setSort(e.target.value as "commute" | "distance")} className={input} aria-label="Sort">
+        <option value="commute">Fastest commute</option>
+        <option value="distance">Closest</option>
       </select>
 
       <button className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-black">

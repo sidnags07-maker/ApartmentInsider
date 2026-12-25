@@ -6,6 +6,8 @@ import SearchBar from "@/components/SearchBar";
 import SearchResults from "@/components/SearchResults";
 import type { MapListing, Office } from "@/components/ListingsMap";
 import { METERS_PER_MILE } from "@/lib/format";
+import { COMMUTE_LIMIT, getCommutes, modesFor } from "@/lib/commute/getCommutes";
+import type { Mode } from "@/lib/commute/types";
 
 // Default view before anyone searches: Midtown Manhattan, 5 miles.
 const DEFAULT_CENTER = { lat: 40.7549, lng: -73.984 };
@@ -39,7 +41,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
   const { data: profile } = userId
-    ? await supabase.from("profiles").select("name").eq("id", userId).single()
+    ? await supabase.from("profiles").select("name, has_car").eq("id", userId).single()
     : { data: null };
 
   // PostGIS search in the database: within the radius, matching filters, closest first.
@@ -52,6 +54,30 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   });
 
   const office: Office | null = hasOffice ? { lat, lng, radiusM } : null;
+
+  // Car: the URL wins (?car=1 / ?car=0), otherwise use the profile setting.
+  const hasCar = sp.car === "1" ? true : sp.car === "0" ? false : Boolean(profile?.has_car);
+  const primaryMode: Mode = hasCar ? "drive" : "transit";
+  const sort = sp.sort === "distance" ? "distance" : "commute";
+
+  // Commute times cost API calls, so only for logged-in users and only the closest results.
+  // (Anyone could otherwise run up our bill by scripting searches.)
+  let results = (listings ?? []) as MapListing[];
+  const canCommute = Boolean(office && userId && results.length > 0);
+  if (canCommute) {
+    const closest = results.slice(0, COMMUTE_LIMIT);
+    const commutes = await getCommutes(closest, { lat: lat!, lng: lng! }, modesFor(hasCar));
+    results = results.map((l) => (commutes.has(l.id) ? { ...l, commute: commutes.get(l.id) } : l));
+
+    if (sort === "commute") {
+      // Fastest primary commute first. Listings without a time keep their distance order, after.
+      const time = (l: MapListing) => l.commute?.[primaryMode]?.minutes ?? Infinity;
+      results = results
+        .map((l, i) => ({ l, i }))
+        .sort((a, b) => time(a.l) - time(b.l) || a.i - b.i)
+        .map(({ l }) => l);
+    }
+  }
 
   return (
     <div className="flex h-screen flex-col">
@@ -85,6 +111,8 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             radius: radiusMi,
             maxPrice,
             minBeds,
+            hasCar,
+            sort,
           }}
         />
       </header>
@@ -94,9 +122,16 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
           <p className="p-6 text-red-600">Couldn&apos;t load listings: {error.message}</p>
         ) : (
           <SearchResults
-            listings={(listings ?? []) as MapListing[]}
+            listings={results}
             center={[center.lng, center.lat]}
             office={office}
+            primaryMode={primaryMode}
+            commuteNote={
+              !office ? null
+              : !userId ? "Log in to see commute times."
+              : sort === "commute" ? `fastest ${hasCar ? "drive" : "transit"} first (closest ${COMMUTE_LIMIT} checked)`
+              : "closest first"
+            }
           />
         )}
       </main>
