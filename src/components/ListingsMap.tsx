@@ -1,11 +1,16 @@
 "use client";
 // Interactive map of listings. Client component: maps need the browser (mouse, WebGL).
-import { useEffect, useRef } from "react";
+//
+// The map is created ONCE. When the search changes, we only swap its data and move
+// the camera, instead of destroying and rebuilding the whole map.
+import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { bedsLabel, milesLabel, priceDrop, shortPrice } from "@/lib/format";
 
 export type MapListing = {
   id: string;
+  source: string;
   address: string;
   price_monthly: number;
   bedrooms: number | null;
@@ -19,19 +24,38 @@ export type MapListing = {
   price_history: { date: string; price: number }[] | null;
   lat: number;
   lng: number;
+  distance_m: number | null;
 };
+
+export type Office = { lat: number; lng: number; radiusM: number };
 
 type Props = {
   listings: MapListing[];
   center: [number, number]; // [lng, lat]
+  office: Office | null;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
 };
 
-export default function ListingsMap({ listings, center }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null);
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
+export default function ListingsMap({ listings, center, office, selectedId, onSelect }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<mapboxgl.Map | null>(null);
+  const popupRef = useRef<mapboxgl.Popup | null>(null);
+  const byIdRef = useRef(new Map<string, MapListing>());
+  const onSelectRef = useRef(onSelect);
+  const [loaded, setLoaded] = useState(false);
+
+  // Keep refs current so map event handlers (created once) see the latest values.
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+    byIdRef.current = new Map(listings.map((l) => [l.id, l]));
+  });
+
+  // 1. Create the map once.
   useEffect(() => {
     if (!containerRef.current) return;
-
     mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
     const map = new mapboxgl.Map({
       container: containerRef.current,
@@ -39,28 +63,47 @@ export default function ListingsMap({ listings, center }: Props) {
       center,
       zoom: 11.5,
     });
+    mapRef.current = map;
     map.addControl(new mapboxgl.NavigationControl(), "top-right");
 
-    const byId = new Map(listings.map((l) => [l.id, l]));
-
     map.on("load", () => {
-      // GeoJSON: the standard format for map data. Note [lng, lat] order again.
+      // Office radius circle + office marker.
+      map.addSource("office", { type: "geojson", data: EMPTY });
+      map.addLayer({
+        id: "office-radius",
+        type: "fill",
+        source: "office",
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "fill-color": "#2563eb", "fill-opacity": 0.08 },
+      });
+      map.addLayer({
+        id: "office-radius-outline",
+        type: "line",
+        source: "office",
+        filter: ["==", ["geometry-type"], "Polygon"],
+        paint: { "line-color": "#2563eb", "line-width": 1.5, "line-dasharray": [2, 2] },
+      });
+      map.addLayer({
+        id: "office-point",
+        type: "circle",
+        source: "office",
+        filter: ["==", ["geometry-type"], "Point"],
+        paint: {
+          "circle-color": "#dc2626",
+          "circle-radius": 9,
+          "circle-stroke-width": 3,
+          "circle-stroke-color": "#fff",
+        },
+      });
+
+      // Listings, clustered.
       map.addSource("listings", {
         type: "geojson",
-        data: {
-          type: "FeatureCollection",
-          features: listings.map((l) => ({
-            type: "Feature",
-            geometry: { type: "Point", coordinates: [l.lng, l.lat] },
-            properties: { id: l.id, priceLabel: shortPrice(l.price_monthly) },
-          })),
-        },
-        cluster: true, // group nearby points
+        data: EMPTY,
+        cluster: true,
         clusterRadius: 45,
         clusterMaxZoom: 14,
       });
-
-      // Cluster circles: bigger and darker when they hold more listings.
       map.addLayer({
         id: "clusters",
         type: "circle",
@@ -73,7 +116,6 @@ export default function ListingsMap({ listings, center }: Props) {
           "circle-stroke-color": "#fff",
         },
       });
-
       map.addLayer({
         id: "cluster-count",
         type: "symbol",
@@ -86,8 +128,6 @@ export default function ListingsMap({ listings, center }: Props) {
         },
         paint: { "text-color": "#fff" },
       });
-
-      // Single listings: a price tag.
       map.addLayer({
         id: "listing-points",
         type: "circle",
@@ -100,7 +140,6 @@ export default function ListingsMap({ listings, center }: Props) {
           "circle-stroke-color": "#fff",
         },
       });
-
       map.addLayer({
         id: "listing-price",
         type: "symbol",
@@ -115,13 +154,11 @@ export default function ListingsMap({ listings, center }: Props) {
         paint: { "text-color": "#fff" },
       });
 
-      // Click a cluster: zoom in to split it apart.
       map.on("click", "clusters", (e) => {
         const feature = e.features?.[0];
         if (!feature) return;
-        const clusterId = feature.properties?.cluster_id;
         const source = map.getSource("listings") as mapboxgl.GeoJSONSource;
-        source.getClusterExpansionZoom(clusterId, (err, zoom) => {
+        source.getClusterExpansionZoom(feature.properties?.cluster_id, (err, zoom) => {
           if (err || zoom == null) return;
           map.easeTo({
             center: (feature.geometry as GeoJSON.Point).coordinates as [number, number],
@@ -130,29 +167,95 @@ export default function ListingsMap({ listings, center }: Props) {
         });
       });
 
-      // Click a listing: show its details.
       map.on("click", "listing-points", (e) => {
-        const feature = e.features?.[0];
-        const listing = feature && byId.get(feature.properties?.id);
-        if (!listing) return;
-        new mapboxgl.Popup({ offset: 18, maxWidth: "300px" })
-          .setLngLat([listing.lng, listing.lat])
-          .setDOMContent(buildPopup(listing))
-          .addTo(map);
+        const id = e.features?.[0]?.properties?.id;
+        if (id) onSelectRef.current(String(id));
       });
 
       for (const layer of ["clusters", "listing-points"]) {
         map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
       }
+
+      setLoaded(true);
     });
 
-    // Clean up when the component goes away (avoids memory leaks).
-    return () => map.remove();
-  }, [listings, center]);
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- create once; later center changes are handled below
+  }, []);
 
-  // The wrapper fills the space; Mapbox's CSS forces its own container to
-  // position: relative, so the container itself just fills the wrapper.
+  // 2. New search results: swap the data.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+
+    (map.getSource("listings") as mapboxgl.GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: listings.map((l) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [l.lng, l.lat] },
+        properties: { id: l.id, priceLabel: shortPrice(l.price_monthly) },
+      })),
+    });
+
+    (map.getSource("office") as mapboxgl.GeoJSONSource).setData(
+      office
+        ? {
+            type: "FeatureCollection",
+            features: [
+              { type: "Feature", geometry: circlePolygon(office), properties: {} },
+              { type: "Feature", geometry: { type: "Point", coordinates: [office.lng, office.lat] }, properties: {} },
+            ],
+          }
+        : EMPTY
+    );
+  }, [listings, office, loaded]);
+
+  // 3. Move the camera: fit the search circle, or fly to the default center.
+  const [cLng, cLat] = center;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    if (office) {
+      const ring = circlePolygon(office).coordinates[0];
+      const bounds = ring.reduce(
+        (b, p) => b.extend(p as [number, number]),
+        new mapboxgl.LngLatBounds(ring[0] as [number, number], ring[0] as [number, number])
+      );
+      map.fitBounds(bounds, { padding: 40, duration: 800 });
+    } else {
+      map.flyTo({ center: [cLng, cLat], zoom: 11.5 });
+    }
+  }, [office, cLng, cLat, loaded]);
+
+  // 4. Selected listing: open its popup (from a pin click OR a list click).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+
+    // Close the old popup without triggering "deselect".
+    const old = popupRef.current;
+    popupRef.current = null;
+    old?.remove();
+
+    const listing = selectedId ? byIdRef.current.get(selectedId) : undefined;
+    if (!listing) return;
+
+    const popup = new mapboxgl.Popup({ offset: 18, maxWidth: "300px" })
+      .setLngLat([listing.lng, listing.lat])
+      .setDOMContent(buildPopup(listing))
+      .addTo(map);
+    popup.on("close", () => {
+      if (popupRef.current === popup) onSelectRef.current(null); // user closed it
+    });
+    popupRef.current = popup;
+    map.easeTo({ center: [listing.lng, listing.lat], duration: 500 });
+  }, [selectedId, loaded]);
+
+  // Wrapper fills the space; Mapbox's CSS forces its own container to position: relative.
   return (
     <div className="absolute inset-0">
       <div ref={containerRef} className="h-full w-full" />
@@ -160,37 +263,41 @@ export default function ListingsMap({ listings, center }: Props) {
   );
 }
 
-// $5,160 -> "$5.2k", $950 -> "$950"
-function shortPrice(n: number) {
-  return n >= 1000 ? `$${(n / 1000).toFixed(1)}k` : `$${n}`;
+// A circle on a map is really a 64-sided polygon.
+function circlePolygon({ lat, lng, radiusM }: Office): GeoJSON.Polygon {
+  const points: [number, number][] = [];
+  const latDeg = radiusM / 111_320; // meters per degree of latitude
+  const lngDeg = radiusM / (111_320 * Math.cos((lat * Math.PI) / 180)); // shrinks toward the poles
+  for (let i = 0; i <= 64; i++) {
+    const angle = (i / 64) * 2 * Math.PI;
+    points.push([lng + lngDeg * Math.cos(angle), lat + latDeg * Math.sin(angle)]);
+  }
+  return { type: "Polygon", coordinates: [points] };
 }
 
 // Builds the popup with DOM methods + textContent, never raw HTML strings,
 // so text from the API can't inject scripts into our page (XSS).
 function buildPopup(l: MapListing): HTMLElement {
   const root = el("div", "text-black text-sm space-y-1 pr-4");
-
   root.append(el("div", "text-lg font-semibold", `$${l.price_monthly.toLocaleString()}/mo`));
 
   const details = [
-    l.bedrooms === 0 ? "Studio" : l.bedrooms != null ? `${l.bedrooms} bd` : null,
+    bedsLabel(l.bedrooms),
     l.bathrooms != null ? `${l.bathrooms} ba` : null,
     l.square_feet ? `${l.square_feet.toLocaleString()} sqft` : null,
     l.property_type,
   ].filter(Boolean);
   root.append(el("div", "text-gray-700", details.join(" · ")));
   root.append(el("div", "text-gray-500", l.address));
-
-  // Price drop, from RentCast's price history.
-  const history = l.price_history ?? [];
-  const highest = Math.max(l.price_monthly, ...history.map((h) => h.price));
-  if (highest > l.price_monthly) {
-    root.append(
-      el("div", "text-green-700 font-medium", `↓ $${(highest - l.price_monthly).toLocaleString()} below earlier asking price`)
-    );
+  if (l.distance_m != null) {
+    root.append(el("div", "text-blue-700", `${milesLabel(l.distance_m)} from your office (straight line)`));
   }
 
-  // Contact info when we have it.
+  const drop = priceDrop(l.price_monthly, l.price_history);
+  if (drop > 0) {
+    root.append(el("div", "text-green-700 font-medium", `↓ $${drop.toLocaleString()} below earlier asking price`));
+  }
+
   const contact = el("div", "pt-1 space-y-0.5");
   if (l.contact_name) contact.append(el("div", "text-gray-700", l.contact_name));
   if (l.contact_phone) contact.append(link(`tel:${l.contact_phone}`, `📞 ${l.contact_phone}`));
@@ -200,12 +307,12 @@ function buildPopup(l: MapListing): HTMLElement {
   }
   if (contact.childElementCount > 0) root.append(contact);
 
-  // Always offer a way to find the full listing.
-  const q = encodeURIComponent(`${l.address} for rent`);
-  const find = link(`https://www.google.com/search?q=${q}`, "Find this listing →", true);
+  // RentCast gives no listing URL, so deep-link to Zillow's page for this exact
+  // address ("_rb" = "go straight to the property"), not a search results page.
+  const zillow = `https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`;
+  const find = link(zillow, "View on Zillow →", true);
   find.className = "inline-block mt-2 rounded bg-black px-3 py-1.5 text-white no-underline";
   root.append(find);
-
   return root;
 }
 
