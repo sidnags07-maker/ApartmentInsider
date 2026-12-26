@@ -13,7 +13,13 @@ Supabase Postgres with PostGIS. The schema lives in `supabase/migrations/` and i
 ## Tables
 
 ### `profiles`: one per user
-`id` (= `auth.users.id`), `name`, `school`, `edu_verified`, `has_car`, `is_admin`, `created_at`.
+`id` (= `auth.users.id`), `name`, `school`, `edu_verified`, `school_domain` (e.g. `iu.edu`, shown with the badge), `edu_verified_at`, `has_car`, `is_admin`, `created_at`. Users may only update `name`, `school`, `has_car` (column grants); `edu_verified` is set by the server after a code check.
+
+### `edu_verifications` (server only)
+Pending .edu codes: `user_id`, `email`, `code_hash` (HMAC-SHA256 keyed with the server secret, never the code), `expires_at` (10 min), `attempts` (max 5), `sent_today` (max 5), `last_sent_at` (1 per minute).
+
+### `edu_verified_emails` (server only)
+`email` (primary key) → `user_id` (unique). One school email can verify one account. Kept out of `profiles` because profiles are readable by every logged-in user.
 Created automatically by the `on_auth_user_created` trigger (`handle_new_user()`), which copies the name from sign-up metadata or Google.
 
 ### `workplaces`: a user's internship (not used by the UI yet)
@@ -50,7 +56,7 @@ Public read (anyone can view a photo by URL). 5 MB max, JPEG/PNG/WebP only (enfo
 Primary key `(listing_id, dest_lat, dest_lng, mode)`. `dest_lat/lng` are `numeric(6,3)/(7,3)` (office rounded to ~110 m). `mode` in `drive|transit|walk|bike`. `minutes`/`meters` **NULL = no route** (migration 006; both-or-neither check). `computed_at` drives the 30-day expiry.
 
 ### `reviews`
-`listing_id`, `user_id`, `rating` 1 to 5, `body`, `stayed_from/to`. One review per user per listing. For step 7.
+`listing_id`, `user_id`, `rating` 1 to 5, `body` (max 2000), `stayed_from/to` (in order), `updated_at`. One review per user per listing (editing = upsert). Can't review your own listing (insert policy). Reviews are shown **per building**: see `building_reviews`.
 
 ### `saved_listings`
 `(user_id, listing_id)`. For favorites.
@@ -82,6 +88,8 @@ Primary key `(provider, month)`, `requests`. RLS on, no policies: server only.
 | `claim_api_request(p_provider, p_monthly_limit)` | service_role | Atomically adds 1 to this month's counter if under the limit. Returns true/false. One statement, so it can't overshoot. |
 | `area_status(p_lat, p_lng, p_radius_m, p_ttl_hours)` | service_role | `fresh` / `busy` / `stale` for a search circle (250 m slack) |
 | `begin_area_refresh(...)` | service_role | Takes an advisory lock, checks status, claims the area. Returns `claimed`, `fresh` or `busy`. |
+| `building_reviews(p_listing_id)` | anon, authenticated | All reviews of listings within 15 m (same building), verified reviewers first, with first name, badge, school domain, `is_mine`, `this_unit`. `security definer` (reads rented/hidden listings' locations and reviewer first names only). |
+| `building_ratings(p_ids uuid[])` | anon, authenticated | Average rating + count per listing (building-level), up to 1000 ids; used for search cards |
 | `touch_conversation()` | trigger | Sets `conversations.last_message_at` when a message is sent |
 | `unread_conversation_count()` | authenticated | How many of your conversations have a message from the other person newer than your read marker (`security invoker`) |
 | `expire_unconfirmed_listings(p_days)` | service_role | Marks RentCast listings not confirmed in `p_days` as removed (safety net for dense areas) |
@@ -119,6 +127,7 @@ The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
 | `20261225030000_search_listings.sql` | `search_listings()` |
 | `20261225040000_commute_no_route.sql` | nullable minutes/meters + both-or-neither check |
 | `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
+| `20261226030000_reviews_verification.sql` | `profiles.school_domain/edu_verified_at`; `edu_verifications`; `edu_verified_emails`; review checks + no self-review; `building_reviews`, `building_ratings` |
 | `20261226020000_listing_reports.sql` | `listings.hidden`; public read policy changed to `active and not hidden`; `listing_reports`; auto-hide trigger |
 | `20261226010000_messaging.sql` | `conversations.last_message_at` + trigger; `conversation_reads`; `unread_conversation_count()`; `messages` added to Realtime |
 | `20261226000000_sublets.sql` | `listings.description`; `listing-photos` bucket + storage policies; `search_listings` recreated with sublet columns, cover photo, `p_sublets_only` |

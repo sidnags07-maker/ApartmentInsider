@@ -24,7 +24,7 @@ export default async function SiteHeader({ children }: { children?: React.ReactN
               </Link>
               <UnreadBadge initialCount={typeof unread === "number" ? unread : 0} userId={userId} />
               <Link href="/my-listings" className="hover:underline">My listings</Link>
-              <span className="text-gray-500">{profile?.name ?? auth?.claims?.email}</span>
+              <Link href="/account" className="text-gray-500 hover:underline">{profile?.name ?? auth?.claims?.email}</Link>
               <form action="/auth/signout" method="post">
                 <button className="rounded-md border border-gray-300 px-3 py-1">Log out</button>
               </form>

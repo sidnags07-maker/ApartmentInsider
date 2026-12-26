@@ -70,6 +70,14 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // Commute times cost API calls, so only for logged-in users and only the closest results.
   // (Anyone could otherwise run up our bill by scripting searches.)
   let results = (listings ?? []) as MapListing[];
+  // Building-level star ratings for the results (one query for all of them).
+  if (results.length > 0) {
+    const { data: ratings } = await supabase.rpc("building_ratings", { p_ids: results.map((l) => l.id) });
+    const byId = new Map(((ratings ?? []) as { listing_id: string; avg_rating: number; review_count: number }[])
+      .map((r) => [r.listing_id, { avg: Number(r.avg_rating), count: r.review_count }]));
+    results = results.map((l) => (byId.has(l.id) ? { ...l, rating: byId.get(l.id) } : l));
+  }
+
   const canCommute = Boolean(office && userId && results.length > 0);
   if (canCommute) {
     const closest = results.slice(0, COMMUTE_LIMIT);

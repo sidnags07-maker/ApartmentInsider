@@ -27,6 +27,7 @@ cp .env.example .env.local
 | `RENTCAST_API_KEY` | RentCast dashboard → API → API Keys | **Yes** |
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | Mapbox → Account → Tokens → Default public token (`pk.`) | No (public tokens are made for browsers) |
 | `GOOGLE_MAPS_API_KEY` | Google Cloud → Credentials (see section 6) | **Yes** |
+| `RESEND_API_KEY`, `MAIL_FROM` | Optional. Real email sending (verification codes). Needs a domain verified in Resend. Without them, development writes emails to `.data/dev-mail.log`. | **Key: yes** |
 | `RENTCAST_MONTHLY_LIMIT` | Optional. How many RentCast requests the app may spend per month (default 40) | No |
 
 Rule: **only variables starting with `NEXT_PUBLIC_` reach the browser.** Secret keys must never get that prefix.
@@ -51,6 +52,7 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    | 008 | `20261226000000_sublets.sql` | Sublet description, `listing-photos` storage bucket + rules, new `search_listings` |
    | 009 | `20261226010000_messaging.sql` | Inbox order, read tracking, unread count, live message delivery |
    | 010 | `20261226020000_listing_reports.sql` | Report a listing; 3 reports hide it (`listings.hidden`) |
+   | 011 | `20261226030000_reviews_verification.sql` | .edu verification tables, review rules, building-level reviews + ratings |
 
    Check each one says "Success". If one fails, fix it before running the next (see DATABASE.md for what each creates).
 

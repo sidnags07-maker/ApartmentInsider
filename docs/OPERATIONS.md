@@ -57,6 +57,14 @@ npm run seed -- --reset           # delete the test user and everything they own
 - Testing messaging: open the sample sublet as yourself → Message the poster → send → run `--reply` and watch it arrive live; leave the chat open on `/messages` to see the unread badge.
 - Run `--reset` before deploying so test data doesn't appear to real users.
 
+## Email in development
+
+Verification codes go to `.data/dev-mail.log` (and a line in the `npm run dev` terminal) until real email is set up:
+```bash
+tail -n 8 .data/dev-mail.log    # see the latest code
+```
+To send real email: buy a domain, verify it in Resend, set `RESEND_API_KEY` and `MAIL_FROM` in `.env.local` (and in Vercel). Production throws if they're missing, so codes never silently go nowhere.
+
 ## How listings stay current
 
 - Searched areas refresh lazily when older than 24 h (see ARCHITECTURE.md).

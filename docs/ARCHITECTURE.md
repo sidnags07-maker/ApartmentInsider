@@ -141,6 +141,20 @@ Every listing page has a `#contact` section; map popups have a **Contact** / **M
 
 Planned upgrade: an **email relay** (send from our domain, replies come back into the in-app inbox, user's address hidden). Needs a domain + email service; the composer UI stays the same.
 
+## Reviews and student verification (step 7)
+
+**Reviews are per building.** A unit's listing disappears when it's rented, but the building stays. `building_reviews()` returns every review of any listing within **15 m** (units in one building share a map point), so reviews survive listings and new listings in the same building start with history. Cards show the building average (`building_ratings()`).
+Rules (`src/app/reviews/actions.ts` + RLS): logged in, 1 to 5 stars, 20 to 2000 characters, move-in date in the past, one review per listing (editing replaces it), never your own listing. Verified students' reviews are listed first with a 🎓 badge. We can't prove someone stayed somewhere; verification + one-per-account + reporting are the realistic defenses.
+
+**.edu verification** (`/account`, `src/app/account/actions.ts`):
+1. User enters a school email (must end in `.edu`; one school email per account, enforced by `edu_verified_emails`).
+2. Server generates a 6-digit code with `crypto.randomInt`, stores only an **HMAC** of it (keyed with the server secret), expires in 10 min, max 5 wrong tries, max 1 code/minute and 5/day.
+3. `sendMail()` (`src/lib/mailer.ts`) sends it. **Without `RESEND_API_KEY` + `MAIL_FROM`, development writes the email to `.data/dev-mail.log`** (git-ignored); production refuses to run without real email.
+4. Code is compared in constant time (`timingSafeEqual`). On success the server (secret key) sets `edu_verified`, `school_domain`; users can't set these themselves (no column grant).
+5. The badge shows the school domain, never the email: on reviews, sublet poster info, and chat headers.
+
+**Account page** also saves name and "I have a car" (`profiles.has_car`), which becomes the search default when the URL doesn't say `car=`.
+
 ## Security model (summary)
 
 - RLS on every table plus explicit GRANTs (two layers). See DATABASE.md.

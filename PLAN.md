@@ -119,7 +119,7 @@ listings ─< commute_cache       (listing × destination × travel mode)
 4. [x] Office search with PostGIS
 5. [x] Commute times + caching (+ live listing refresh)
 6. [x] User sublets, photos, messaging
-7. [ ] Reviews and .edu verification
+7. [x] Reviews and .edu verification
 
 ## Skills to learn along the way
 

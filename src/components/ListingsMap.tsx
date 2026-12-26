@@ -32,6 +32,7 @@ export type MapListing = {
   available_to: string | null;
   cover_photo: string | null; // storage path
   commute?: Commutes; // only for the closest results, and only when logged in
+  rating?: { avg: number; count: number }; // building-level reviews
 };
 
 export type Office = { lat: number; lng: number; radiusM: number };

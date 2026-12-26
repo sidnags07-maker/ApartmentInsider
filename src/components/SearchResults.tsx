@@ -85,6 +85,9 @@ export default function SearchResults({
                   )}
                   <CommuteLine commute={l.commute} primaryMode={primaryMode} />
                   <div className="mt-1 flex gap-2 text-xs">
+                    {l.rating && (
+                      <span className="text-amber-600">★ {l.rating.avg.toFixed(1)} ({l.rating.count})</span>
+                    )}
                     {drop > 0 && <span className="text-green-600">↓ ${drop.toLocaleString()}</span>}
                     {l.source === "user"
                       ? <span className="text-gray-500">💬 Message in app</span>

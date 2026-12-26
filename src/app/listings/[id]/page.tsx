@@ -9,6 +9,8 @@ import MessageButton from "@/components/MessageButton";
 import EmailComposer from "@/components/EmailComposer";
 import ReportButton from "@/components/ReportButton";
 import SafetyTips from "@/components/SafetyTips";
+import Reviews from "@/components/Reviews";
+import VerifiedBadge from "@/components/VerifiedBadge";
 import { prettyPhone, safeEmail, safePhone } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { bedsLabel, priceDrop } from "@/lib/format";
@@ -39,12 +41,16 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   // Contact details come from outside data: only use them if they pass strict checks.
   const email = safeEmail(l.contact_email);
   const phone = safePhone(l.contact_phone);
-  const [{ data: profile }, { data: myReport }] = userId
+  const [{ data: profile }, { data: myReport }, { data: poster }] = userId
     ? await Promise.all([
         supabase.from("profiles").select("name").eq("id", userId).single(),
         supabase.from("listing_reports").select("id").eq("listing_id", id).eq("reporter_id", userId).maybeSingle(),
+        // Sublet poster's badge (profiles are readable by logged-in users).
+        l.owner_id
+          ? supabase.from("profiles").select("name, edu_verified, school_domain").eq("id", l.owner_id).maybeSingle()
+          : Promise.resolve({ data: null }),
       ])
-    : [{ data: null }, { data: null }];
+    : [{ data: null }, { data: null }, { data: null }];
 
   const photos = [...(l.listing_photos ?? [])].sort((a, b) => a.position - b.position);
   const isOwner = userId !== null && l.owner_id === userId;
@@ -119,6 +125,10 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               // Sublet poster is a user: chat in the app.
               userId ? (
                 <div className="space-y-2">
+                  <p className="flex flex-wrap items-center gap-2">
+                    Posted by {poster?.name?.split(" ")[0] ?? "a member"}
+                    {poster?.edu_verified && <VerifiedBadge school={poster.school_domain} />}
+                  </p>
                   <MessageButton listingId={l.id} />
                   <p className="text-xs text-gray-500">Chat inside ApartmentInsider: your email and phone stay private.</p>
                   <SafetyTips compact />
@@ -160,6 +170,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             </div>
           </section>
         )}
+        <Reviews listingId={l.id} userId={userId} isOwner={isOwner} />
       </main>
     </div>
   );

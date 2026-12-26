@@ -4,7 +4,7 @@ Find short-term housing near your internship or new job, ranked by your **real c
 
 Interns and new hires usually need a place for 3 to 6 months in a city they don't know. ApartmentInsider lets you type your office address and shows rentals around it with the commute time by transit, car or on foot, your budget and bedroom filters, and the listing agent's contact details when available. Listings stay current on their own: when you search an area, the app refreshes it if its copy is old, and every open map updates live.
 
-> **Status:** in development. Steps 1 to 6 of 7 are done (see [Roadmap](#roadmap)).
+> **Status:** all 7 planned steps are built; next up is deployment (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -18,6 +18,9 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **Messaging**: renters chat with sublet posters inside the app; messages arrive live, unread badge in the header, emails and phones stay private
 - **One Contact button on every listing**: in-app chat for sublets, an email composer for agent listings (sends from your own email app), Call/Text, or Zillow, with a scam-safety checklist and strict checks on outside contact data
 - **Report a listing**: three reports from different users hide it automatically
+- **Reviews from past renters**, shared by every unit in the same building (PostGIS, 15 m), star ratings on search cards
+- **🎓 Verified student badge**: verify a .edu email with a 6-digit code (hashed, rate-limited, one email per account); shown on reviews, sublets and chats
+- **Account page**: name, "I have a car" default, verification
 - **Accounts**: email/password and Google sign-in (Supabase Auth)
 - **Shareable searches**: the whole search lives in the URL
 - **Cost guards**: monthly API budget enforced in the database, commute lookups only for logged-in users
@@ -89,6 +92,9 @@ src/
     messages/[id]/page.tsx    One conversation
     messages/actions.ts       Server Actions: start conversation, send, mark read
     listings/actions.ts       Server Action: report a listing
+    reviews/actions.ts        Server Actions: save / delete your review
+    account/page.tsx          Profile + student verification
+    account/actions.ts        Server Actions: save profile, send + verify .edu code
   components/
     SearchBar.tsx             Address autocomplete + filters, writes the search to the URL
     SearchResults.tsx         List + map side by side, shared selection
@@ -104,6 +110,10 @@ src/
     EmailComposer.tsx         Write an email to an agent, open it in your email app
     SafetyTips.tsx            Rental-scam checklist
     ReportButton.tsx          Report this listing
+    Reviews.tsx               Building reviews + average (Server Component)
+    ReviewForm.tsx            Write / edit / delete your review
+    Stars.tsx, VerifiedBadge.tsx
+    AccountForms.tsx          Profile form + .edu verification form
   lib/
     supabase/                 client.ts (browser), server.ts (server, user's session), admin.ts (secret key)
     rentcast/                 client.ts (API), mapListing.ts, sync.ts (upsert), refresh.ts (on-demand)
@@ -113,6 +123,7 @@ src/
     photos.ts                 Storage path -> public URL
     messages.ts               Message type + limits shared by server and client
     contact.ts                Strict email/phone checks, safe mailto/Gmail links
+    mailer.ts                 Sends email (Resend), or writes to .data/dev-mail.log in development
     format.ts                 Display helpers ($5.2k, 0.8 mi, 1h 12m)
   proxy.ts                    Runs on every request: refreshes the login session cookie
 scripts/sync-rentcast.ts      Manual RentCast sync (npm run sync)
@@ -128,7 +139,7 @@ supabase/migrations/          Database schema, in order
 4. [x] Search by office with PostGIS
 5. [x] Commute times + caching, live listing refresh
 6. [x] User-posted sublets, photos, messaging
-7. [ ] Reviews and .edu verification
+7. [x] Reviews and .edu verification
 
 ## Data and terms
 
