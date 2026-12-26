@@ -8,6 +8,7 @@ import type { MapListing, Office } from "@/components/ListingsMap";
 import { METERS_PER_MILE } from "@/lib/format";
 import { COMMUTE_LIMIT, getCommutes, modesFor } from "@/lib/commute/getCommutes";
 import type { Mode } from "@/lib/commute/types";
+import { getAreaStatus } from "@/lib/rentcast/refresh";
 
 // Default view before anyone searches: Midtown Manhattan, 5 miles.
 const DEFAULT_CENTER = { lat: 40.7549, lng: -73.984 };
@@ -54,6 +55,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   });
 
   const office: Office | null = hasOffice ? { lat, lng, radiusM } : null;
+
+  // Is our saved copy of this area older than 24 h? (Cheap database check, no API call.)
+  // If so the page still shows the saved listings now, and the browser asks for a refresh.
+  const areaStatus = office ? await getAreaStatus(office.lat, office.lng, office.radiusM) : "fresh";
 
   // Car: the URL wins (?car=1 / ?car=0), otherwise use the profile setting.
   const hasCar = sp.car === "1" ? true : sp.car === "0" ? false : Boolean(profile?.has_car);
@@ -126,6 +131,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             center={[center.lng, center.lat]}
             office={office}
             primaryMode={primaryMode}
+            area={{ lat: center.lat, lng: center.lng, radiusM }}
+            needsRefresh={areaStatus !== "fresh"}
+            loggedIn={Boolean(userId)}
             commuteNote={
               !office ? null
               : !userId ? "Log in to see commute times."

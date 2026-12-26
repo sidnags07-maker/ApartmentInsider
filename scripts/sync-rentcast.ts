@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { syncArea } from "@/lib/rentcast/sync";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { RentCastListing } from "@/lib/rentcast/types";
 
 const { values } = parseArgs({
@@ -44,6 +45,17 @@ async function main() {
     radiusMiles: Number(values.radius),
     maxPages: Number(values.pages),
     preloaded,
+    // Count manual requests in the same monthly budget the app uses (hard stop at the
+    // plan's 50, so a manual sync can still run after the app's own limit of 40).
+    beforeRequest: async () => {
+      const { data, error } = await createAdminClient().rpc("claim_api_request", {
+        p_provider: "rentcast",
+        p_monthly_limit: 50,
+      });
+      if (error) throw new Error(`claim_api_request: ${error.message}`);
+      if (!data) console.log("Monthly RentCast limit reached: not sending the request.");
+      return Boolean(data);
+    },
   });
 
   console.log(result);

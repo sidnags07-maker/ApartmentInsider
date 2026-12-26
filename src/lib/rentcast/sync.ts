@@ -23,6 +23,8 @@ export async function syncArea(opts: {
   radiusMiles: number;
   maxPages?: number; // each page = 1 RentCast request
   preloaded?: RentCastListing[]; // use saved data instead of calling the API (costs 0 requests)
+  // Called before every API request. Return false to stop (e.g. monthly budget used up).
+  beforeRequest?: () => Promise<boolean>;
 }): Promise<SyncResult> {
   const supabase = createAdminClient();
   const syncedAt = new Date().toISOString();
@@ -39,6 +41,7 @@ export async function syncArea(opts: {
   } else {
     complete = false;
     for (let page = 0; page < maxPages; page++) {
+      if (opts.beforeRequest && !(await opts.beforeRequest())) break; // out of budget
       const batch = await fetchRentalsPage({
         lat: opts.lat,
         lng: opts.lng,
@@ -93,6 +96,7 @@ export async function syncArea(opts: {
     last_fetched_at: syncedAt,
     listing_count: rows.length,
     complete,
+    refresh_started_at: null, // done refreshing
   });
   if (areaError) throw new Error(`Recording area failed: ${areaError.message}`);
 

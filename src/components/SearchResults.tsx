@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import ListingsMap, { type MapListing, type Office } from "./ListingsMap";
 import { bedsLabel, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_ICON, priceDrop } from "@/lib/format";
 import type { Mode } from "@/lib/commute/types";
+import type { Area } from "@/lib/live";
+import LiveUpdates from "./LiveUpdates";
 
 type Props = {
   listings: MapListing[];
@@ -12,9 +14,14 @@ type Props = {
   office: Office | null;
   primaryMode: Mode;
   commuteNote: string | null;
+  area: Area;
+  needsRefresh: boolean;
+  loggedIn: boolean;
 };
 
-export default function SearchResults({ listings, center, office, primaryMode, commuteNote }: Props) {
+export default function SearchResults({
+  listings, center, office, primaryMode, commuteNote, area, needsRefresh, loggedIn,
+}: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Scroll the selected card into view (e.g. after clicking its pin).
@@ -32,6 +39,7 @@ export default function SearchResults({ listings, center, office, primaryMode, c
             ? "No listings match. Try a bigger distance or budget."
             : `${listings.length}${listings.length >= 500 ? "+" : ""} listings${commuteNote ? `, ${commuteNote}` : ""}`}
         </p>
+        <LiveUpdates area={area} needsRefresh={needsRefresh} loggedIn={loggedIn} />
 
         <ul>
           {listings.map((l) => {
