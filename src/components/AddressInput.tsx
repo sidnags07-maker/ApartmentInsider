@@ -65,22 +65,49 @@ const SEARCHBOX = "https://api.mapbox.com/search/searchbox/v1";
 const token = () => process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
 
 async function smartSuggest(q: string, session: string, signal?: AbortSignal): Promise<Suggestion[]> {
+  const first = officeLike(await suggestRaw(q, session, "poi,address,street,neighborhood,place,postcode", "ip", signal));
+  if (first.some((s) => s.feature_type === "poi") || q.trim().split(/\s+/).length < 2) return first.slice(0, 6).map(toSuggestion);
+
+  // Typo backup: "salesforce indanapolis" finds no company because the city is
+  // misspelled. Treat the last 1-2 words as the city, let the Geocoding API fix its
+  // spelling, then search the company name near that city.
+  const words = q.trim().split(/\s+/);
+  for (const n of [1, 2]) {
+    if (words.length <= n) break;
+    const company = words.slice(0, -n).join(" ");
+    const [city] = await geocode(words.slice(-n).join(" "), "place,locality", signal);
+    if (!city) continue;
+    const near = officeLike(await suggestRaw(company, session, "poi", `${city.lng},${city.lat}`, signal))
+      // keep only results actually in that city ("Indianapolis, Indiana, ..." -> "Indianapolis")
+      .filter((s) => (s.full_address ?? s.place_formatted ?? "").includes(city.city ?? city.label.split(",")[0]));
+    if (near.length) return [...near, ...first].slice(0, 6).map(toSuggestion);
+  }
+  return first.slice(0, 6).map(toSuggestion);
+}
+
+// Places nobody works at: "Amazon Locker", "Salesforce Tower Parking Garage"...
+const NOT_AN_OFFICE = /\b(locker|parking|garage|atm|charging|charger|drop ?box|pickup|return|hub counter)\b/i;
+const officeLike = (list: SbSuggestion[]) => list.filter((s) => s.feature_type !== "poi" || !NOT_AN_OFFICE.test(s.name));
+
+const toSuggestion = (s: SbSuggestion): Suggestion => ({
+  id: s.mapbox_id,
+  title: s.name,
+  subtitle: s.full_address ?? s.place_formatted ?? "",
+});
+
+async function suggestRaw(q: string, session: string, types: string, proximity: string, signal?: AbortSignal): Promise<SbSuggestion[]> {
   const url = new URL(`${SEARCHBOX}/suggest`);
   url.searchParams.set("q", q);
   url.searchParams.set("country", "us");
-  url.searchParams.set("types", "poi,address,street,neighborhood,place,postcode");
-  url.searchParams.set("limit", "6");
-  url.searchParams.set("proximity", "ip");
+  url.searchParams.set("types", types);
+  url.searchParams.set("limit", "10"); // extra, since non-offices get filtered out
+  url.searchParams.set("proximity", proximity);
   url.searchParams.set("session_token", session);
   url.searchParams.set("access_token", token());
   const res = await fetch(url, { signal });
   const data = await res.json();
   if (!res.ok) throw new Error(`Place search failed: ${data.message ?? res.status}`);
-  return (data.suggestions ?? []).map((s: SbSuggestion) => ({
-    id: s.mapbox_id,
-    title: s.name,
-    subtitle: s.full_address ?? s.place_formatted ?? "",
-  }));
+  return data.suggestions ?? [];
 }
 
 // The chosen suggestion's coordinates come from a second call (ends the session).

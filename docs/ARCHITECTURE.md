@@ -220,4 +220,7 @@ The office box (`SearchBar`, `HeroSearch`) uses `AddressInput` with `smart`, whi
 - `/suggest` while typing (debounced 300 ms, previous request aborted), then `/retrieve` for the chosen suggestion's coordinates. Pressing Enter without picking uses the first suggestion.
 - Both calls share a **session token** (`crypto.randomUUID()`), and Mapbox bills one *session* per typing + pick (free tier, then per 1,000 sessions). The token resets after each pick.
 - The saved label is "Company, full address", so the URL and box show both.
+- **Typo backup:** "salesforce indanapolis" returns no company because the city is misspelled. When the first search has no company result and 2+ words, the last 1-2 words are treated as the city, the Geocoding API fixes the spelling ("indanapolis" -> Indianapolis), and the company name is searched near that city, keeping only results in that city.
+- **Non-offices filtered out:** lockers, parking garages, ATMs, chargers, pickup points (`NOT_AN_OFFICE`), so "amazon seattle" shows offices, not Amazon Lockers.
+- Mapbox's data can be imperfect (it lists Salesforce Tower Indianapolis with the San Francisco street address, though the coordinates are right). We use the coordinates, so search still centers correctly.
 - The sublet form keeps the plain Geocoding mode: a sublet needs a real street address, not a business.
