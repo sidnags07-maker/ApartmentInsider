@@ -55,7 +55,12 @@ Primary key `(listing_id, dest_lat, dest_lng, mode)`. `dest_lat/lng` are `numeri
 `(user_id, listing_id)`. For favorites.
 
 ### `conversations`, `messages`
-A conversation is one renter + one owner about one listing (`unique (listing_id, renter_id)`, renter can't be owner). Messages are 1 to 5000 characters. For step 6.
+A conversation is one renter + one owner about one listing (`unique (listing_id, renter_id)`, renter can't be owner, and `owner_id` must be the listing's real owner, so RentCast listings can't be messaged). Messages are 1 to 5000 characters.
+`conversations.last_message_at` is kept current by the `on_message_sent` trigger (`touch_conversation()`, security definer because users can't update conversations) and sorts the inbox.
+`messages` is in the `supabase_realtime` publication: new rows stream to browsers, filtered by its RLS policy per listener.
+
+### `conversation_reads`
+`(conversation_id, user_id)` → `last_read_at`. "I've read up to here." A separate table so you can only move your own marker. RLS: own rows only, and only in conversations you're in.
 
 ### `rentcast_areas`: which areas we fetched and when
 Primary key `(center_lat, center_lng, radius_m)`, plus `last_fetched_at`, `listing_count`, `complete` (false = more listings exist than we downloaded), `refresh_started_at` (a refresh is in progress). RLS on with no policies: server only.
@@ -73,6 +78,8 @@ Primary key `(provider, month)`, `requests`. RLS on, no policies: server only.
 | `claim_api_request(p_provider, p_monthly_limit)` | service_role | Atomically adds 1 to this month's counter if under the limit. Returns true/false. One statement, so it can't overshoot. |
 | `area_status(p_lat, p_lng, p_radius_m, p_ttl_hours)` | service_role | `fresh` / `busy` / `stale` for a search circle (250 m slack) |
 | `begin_area_refresh(...)` | service_role | Takes an advisory lock, checks status, claims the area. Returns `claimed`, `fresh` or `busy`. |
+| `touch_conversation()` | trigger | Sets `conversations.last_message_at` when a message is sent |
+| `unread_conversation_count()` | authenticated | How many of your conversations have a message from the other person newer than your read marker (`security invoker`) |
 | `expire_unconfirmed_listings(p_days)` | service_role | Marks RentCast listings not confirmed in `p_days` as removed (safety net for dense areas) |
 
 Postgres lets everyone execute new functions by default, so every server-only function has `revoke execute ... from public, anon, authenticated`.
@@ -91,7 +98,8 @@ Postgres lets everyone execute new functions by default, so every server-only fu
 | commute_cache | everyone | server only |
 | reviews | everyone | yourself |
 | saved_listings | yourself | yourself |
-| conversations / messages | the two participants | participants, as themselves |
+| conversations / messages | the two participants | renter starts (owner must be the listing's owner); participants send as themselves |
+| conversation_reads | yourself | yourself, in your own conversations |
 | rentcast_areas, api_usage | server only | server only |
 
 The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
@@ -107,6 +115,7 @@ The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
 | `20261225030000_search_listings.sql` | `search_listings()` |
 | `20261225040000_commute_no_route.sql` | nullable minutes/meters + both-or-neither check |
 | `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
+| `20261226010000_messaging.sql` | `conversations.last_message_at` + trigger; `conversation_reads`; `unread_conversation_count()`; `messages` added to Realtime |
 | `20261226000000_sublets.sql` | `listings.description`; `listing-photos` bucket + storage policies; `search_listings` recreated with sublet columns, cover photo, `p_sublets_only` |
 
 After a migration that changes tables or functions, `notify pgrst, 'reload schema'` tells the REST API to pick up the change (included at the end of the files that need it).

@@ -57,6 +57,23 @@ Mapbox's types use the global `GeoJSON` namespace. `@types/geojson` is installed
 **Address autocomplete picks the wrong city (e.g. Brooklyn instead of Manhattan)**
 Expected for ambiguous addresses; pick from the suggestion list. Results are biased to the user's location (`proximity=ip`).
 
+## Sublets and messaging
+
+**Build error: a "use server" file can only export async functions**
+Constants and types used by both a Server Action file and client code go in a normal module (e.g. `src/lib/messages.ts`), not in the `"use server"` file.
+
+**Supabase warns "this query may destroy data" on a migration**
+It appears whenever a script contains `drop`. Check what is dropped: `drop function` / `drop policy` followed by a matching `create` is a normal replacement. `drop table` or `delete from` without `where` destroys data.
+
+**Chat says "Connecting…" forever / messages only appear after refresh**
+Migration 009 adds `messages` to the Realtime publication; make sure it ran. Realtime must get the user's token (`supabase.realtime.setAuth()`), otherwise RLS treats the listener as anonymous and sends nothing.
+
+**`cannot insert a non-DEFAULT value into column "lat"`**
+`lat`/`lng` are generated from `location` by the database. Write only `location` (`SRID=4326;POINT(lng lat)`).
+
+**Photo upload fails with a policy error**
+Uploads must go to `<your user id>/<listing id>/...` in the `listing-photos` bucket, max 5 MB, JPEG/PNG/WebP (migration 008).
+
 ## Commutes
 
 **Next.js dev overlay: `Commute lookup failed (transit): "Missing GOOGLE_MAPS_API_KEY"`**

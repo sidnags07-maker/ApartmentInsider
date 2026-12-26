@@ -109,6 +109,18 @@ Pages: `/sublets/new` (post), `/listings/[id]` (details, any listing), `/my-list
 
 **Why every Server Action re-checks everything:** a Server Action is a public POST endpoint. Anyone can call it directly with any arguments, so the form's checks are only for convenience.
 
+## Messaging (step 6b)
+
+Pages: `/messages` (inbox), `/messages/[id]` (chat). Actions in `src/app/messages/actions.ts`.
+
+- **Start:** "Message the poster" on a sublet's page is a plain `<form>` calling `startConversation(listingId)`. It reuses the existing conversation (one per renter per listing) or creates one, then redirects to it. RLS insists `owner_id` is the listing's real owner.
+- **Send:** `sendMessage()` trims and length-checks the text, inserts it as the current user (RLS: you must be in the conversation, sending as yourself), and marks the conversation read for the sender.
+- **Live:** `ChatThread` subscribes to Realtime `postgres_changes` (INSERT on `messages`, filter `conversation_id=eq.<id>`). Realtime evaluates the messages RLS policy **for each listener**, so only the two participants receive a message. `supabase.realtime.setAuth()` runs first so Realtime knows which user is listening. Messages are de-duplicated by id (the sender gets both the action's result and the live event).
+- **Unread:** `conversation_reads` stores each user's "read up to" time. Opening a chat or receiving a message while it's open marks it read. `UnreadBadge` in the header shows `unread_conversation_count()` and re-counts when a message from someone else arrives (live, same RLS filtering).
+- **Privacy:** emails and phone numbers are never shown; people talk inside the app. Message text is rendered as plain text (React escaping), never HTML.
+
+Broadcast vs postgres_changes: listing refreshes use **broadcast** (one message for hundreds of rows, public data). Messages use **postgres_changes** because each row is private and RLS must decide who receives it.
+
 ## Security model (summary)
 
 - RLS on every table plus explicit GRANTs (two layers). See DATABASE.md.

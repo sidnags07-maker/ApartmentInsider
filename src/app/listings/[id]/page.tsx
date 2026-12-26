@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import OwnerControls from "@/components/OwnerControls";
+import MessageButton from "@/components/MessageButton";
 import { photoUrl } from "@/lib/photos";
 import { bedsLabel, priceDrop } from "@/lib/format";
 
@@ -98,9 +99,14 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           </div>
         ) : isSublet ? (
           <div className="rounded-md border border-gray-200 p-4 text-sm dark:border-gray-800">
-            {userId
-              ? "Messaging the poster is coming next."
-              : <><Link href="/login" className="text-blue-600 hover:underline">Log in</Link> to contact the poster.</>}
+            {userId ? (
+              <div className="space-y-2">
+                <MessageButton listingId={l.id} />
+                <p className="text-xs text-gray-500">Chat inside ApartmentInsider: your email and phone stay private.</p>
+              </div>
+            ) : (
+              <><Link href="/login" className="text-blue-600 hover:underline">Log in</Link> to message the poster.</>
+            )}
           </div>
         ) : (
           <div className="space-y-1 rounded-md border border-gray-200 p-4 text-sm dark:border-gray-800">

@@ -49,6 +49,7 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    | 006 | `20261225040000_commute_no_route.sql` | Cache "no route found" commute answers |
    | 007 | `20261225050000_live_refresh.sql` | API budget counter, area freshness + lock, expiry |
    | 008 | `20261226000000_sublets.sql` | Sublet description, `listing-photos` storage bucket + rules, new `search_listings` |
+   | 009 | `20261226010000_messaging.sql` | Inbox order, read tracking, unread count, live message delivery |
 
    Check each one says "Success". If one fails, fix it before running the next (see DATABASE.md for what each creates).
 

@@ -1,6 +1,7 @@
 // Top bar on every page: logo, nav, who's logged in. Server Component.
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import UnreadBadge from "./UnreadBadge";
 
 export default async function SiteHeader({ children }: { children?: React.ReactNode }) {
   const supabase = await createClient();
@@ -9,6 +10,7 @@ export default async function SiteHeader({ children }: { children?: React.ReactN
   const { data: profile } = userId
     ? await supabase.from("profiles").select("name").eq("id", userId).single()
     : { data: null };
+  const { data: unread } = userId ? await supabase.rpc("unread_conversation_count") : { data: 0 };
 
   return (
     <header className="space-y-3 border-b border-gray-200 px-4 py-3 dark:border-gray-800">
@@ -20,6 +22,7 @@ export default async function SiteHeader({ children }: { children?: React.ReactN
               <Link href="/sublets/new" className="rounded-md bg-black px-3 py-1.5 text-white dark:bg-white dark:text-black">
                 + Post a sublet
               </Link>
+              <UnreadBadge initialCount={typeof unread === "number" ? unread : 0} userId={userId} />
               <Link href="/my-listings" className="hover:underline">My listings</Link>
               <span className="text-gray-500">{profile?.name ?? auth?.claims?.email}</span>
               <form action="/auth/signout" method="post">

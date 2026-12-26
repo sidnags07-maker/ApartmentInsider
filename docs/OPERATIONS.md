@@ -44,6 +44,19 @@ npm run sync -- --lat 40.7549 --lng=-73.9840 --radius 5 --pages 1
 - Saved raw responses go in `.data/` (git-ignored: RentCast data is licensed).
 - Re-running is safe (upsert on `external_id`).
 
+## Test data (seed script)
+
+```bash
+npm run seed                      # create/update "Test Poster (seed)" + a sample Chelsea sublet
+npm run seed -- --reply "Hi!"     # reply AS the test poster in the newest chat about the sample sublet
+npm run seed -- --reset           # delete the test user and everything they own (cascades)
+```
+
+- Test user: `test-poster@apartmentinsider.test` (`.test` is a reserved domain, so it can't reach a real inbox). Its random password is written once to `.env.local` as `SEED_TEST_PASSWORD` (never printed, never committed), in case you want to log in as it.
+- The sample sublet has a fixed id (`5eed0000-0000-4000-8000-000000000001`), so re-running updates it instead of adding copies: `http://localhost:3000/listings/5eed0000-0000-4000-8000-000000000001`
+- Testing messaging: open the sample sublet as yourself → Message the poster → send → run `--reply` and watch it arrive live; leave the chat open on `/messages` to see the unread badge.
+- Run `--reset` before deploying so test data doesn't appear to real users.
+
 ## How listings stay current
 
 - Searched areas refresh lazily when older than 24 h (see ARCHITECTURE.md).

@@ -118,7 +118,7 @@ listings ─< commute_cache       (listing × destination × travel mode)
 3. [x] Pull RentCast listings for one city, show them on a map (NYC, Mapbox clusters + popups)
 4. [x] Office search with PostGIS
 5. [x] Commute times + caching (+ live listing refresh)
-6. [ ] User sublets, photos, messaging
+6. [x] User sublets, photos, messaging
 7. [ ] Reviews and .edu verification
 
 ## Skills to learn along the way

@@ -4,7 +4,7 @@ Find short-term housing near your internship or new job, ranked by your **real c
 
 Interns and new hires usually need a place for 3 to 6 months in a city they don't know. ApartmentInsider lets you type your office address and shows rentals around it with the commute time by transit, car or on foot, your budget and bedroom filters, and the listing agent's contact details when available. Listings stay current on their own: when you search an area, the app refreshes it if its copy is old, and every open map updates live.
 
-> **Status:** in development. Steps 1 to 5 of 7 are done (see [Roadmap](#roadmap)).
+> **Status:** in development. Steps 1 to 6 of 7 are done (see [Roadmap](#roadmap)).
 
 ## Features
 
@@ -15,6 +15,7 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **Live listings**: an area is refreshed from RentCast when searched and older than 24 h; rented listings disappear and new ones appear without reloading, for everyone viewing that area
 - **Post a sublet**: address autocomplete, dates, furnished, up to 8 photos (resized and stripped of GPS data in the browser), shows up live on everyone's map
 - **Listing pages and "My listings"**: details, photo gallery, mark as rented, delete
+- **Messaging**: renters chat with sublet posters inside the app; messages arrive live, unread badge in the header, emails and phones stay private
 - **Accounts**: email/password and Google sign-in (Supabase Auth)
 - **Shareable searches**: the whole search lives in the URL
 - **Cost guards**: monthly API budget enforced in the database, commute lookups only for logged-in users
@@ -50,6 +51,12 @@ npm run sync -- --file .data/rentcast_nyc.json --lat 40.7549 --lng=-73.9840 --ra
 
 Or just log in and search an office address: the app fetches that area from RentCast automatically.
 
+Create test data (a test user + sample sublet, for trying messaging):
+
+```bash
+npm run seed
+```
+
 ## Documentation
 
 | Doc | What's in it |
@@ -76,6 +83,9 @@ src/
     sublets/actions.ts        Server Actions: create, mark rented/active, delete
     listings/[id]/page.tsx    Listing details (any listing)
     my-listings/page.tsx      Your posted sublets
+    messages/page.tsx         Inbox
+    messages/[id]/page.tsx    One conversation
+    messages/actions.ts       Server Actions: start conversation, send, mark read
   components/
     SearchBar.tsx             Address autocomplete + filters, writes the search to the URL
     SearchResults.tsx         List + map side by side, shared selection
@@ -85,6 +95,9 @@ src/
     AddressInput.tsx          Mapbox address autocomplete (search bar + sublet form)
     SubletForm.tsx            Sublet form, photo resize + upload
     OwnerControls.tsx         Mark rented / delete buttons
+    ChatThread.tsx            Live chat window
+    UnreadBadge.tsx           Header "Messages" link with live unread count
+    MessageButton.tsx         "Message the poster" form
   lib/
     supabase/                 client.ts (browser), server.ts (server, user's session), admin.ts (secret key)
     rentcast/                 client.ts (API), mapListing.ts, sync.ts (upsert), refresh.ts (on-demand)
@@ -92,9 +105,11 @@ src/
     live.ts                   Realtime channel names + circle overlap helper
     broadcast.ts              Server: send "area changed" to open maps
     photos.ts                 Storage path -> public URL
+    messages.ts               Message type + limits shared by server and client
     format.ts                 Display helpers ($5.2k, 0.8 mi, 1h 12m)
   proxy.ts                    Runs on every request: refreshes the login session cookie
 scripts/sync-rentcast.ts      Manual RentCast sync (npm run sync)
+scripts/seed.ts               Test user + sample sublet, reply as them (npm run seed)
 supabase/migrations/          Database schema, in order
 ```
 
@@ -105,7 +120,7 @@ supabase/migrations/          Database schema, in order
 3. [x] RentCast listings + map
 4. [x] Search by office with PostGIS
 5. [x] Commute times + caching, live listing refresh
-6. [ ] User-posted sublets, photos, messaging
+6. [x] User-posted sublets, photos, messaging
 7. [ ] Reviews and .edu verification
 
 ## Data and terms
