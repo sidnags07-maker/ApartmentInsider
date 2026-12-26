@@ -8,7 +8,7 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 
 ## Features
 
-- **Search by office address**: autocomplete (Mapbox geocoding), radius, max rent, bedrooms
+- **Smart search**: type a company and city ("Goldman Sachs New York", "Microsoft Redmond") or an address (Mapbox Search Box API), plus radius, max rent, bedrooms
 - **Commute times**: transit (Google Routes), driving and walking (Mapbox Matrix), cached in the database
 - **"I have a car" toggle**: ranks by drive time instead of transit time
 - **Map + list**: clustered pins, your office and search circle, click a card to open its pin and vice versa
@@ -19,7 +19,7 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **One Contact button on every listing**: in-app chat for sublets, an email composer for agent listings (sends from your own email app), Call/Text, or Zillow, with a scam-safety checklist and strict checks on outside contact data
 - **Report a listing**: three reports from different users hide it automatically
 - **Reviews from past renters**, shared by every unit in the same building (PostGIS, 15 m), star ratings on search cards
-- **🎓 Verified student badge**: verify a .edu email with a 6-digit code (hashed, rate-limited, one email per account); shown on reviews, sublets and chats
+- **Verified student label**: verify a .edu email with a 6-digit code (hashed, rate-limited, one email per account); shown on reviews, sublets and chats
 - **Account page**: name, "I have a car" default, verification
 - **Polished, responsive UI**: landing page, evergreen + navy design system (always light), filter sidebar with live counts, phone layout with a list/map toggle
 - **"Fits your internship"**: enter your dates and each sublet shows whether it covers your whole stay

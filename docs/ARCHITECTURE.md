@@ -213,3 +213,11 @@ Rules (`src/app/reviews/actions.ts` + RLS): logged in, 1 to 5 stars, 20 to 2000 
 | Search state in the URL | Shareable, bookmarkable, survives refresh |
 | Postgres functions for search and budget | Filtering/sorting near the data with indexes; atomic counters can't overshoot |
 | Show contact info when present + link out | Only about 13% of RentCast listings include agent contact details |
+
+## Smart search (company or address)
+
+The office box (`SearchBar`, `HeroSearch`) uses `AddressInput` with `smart`, which calls the **Mapbox Search Box API** instead of the Geocoding API, so it also finds companies and places by name ("Google Kirkland", "Goldman Sachs New York").
+- `/suggest` while typing (debounced 300 ms, previous request aborted), then `/retrieve` for the chosen suggestion's coordinates. Pressing Enter without picking uses the first suggestion.
+- Both calls share a **session token** (`crypto.randomUUID()`), and Mapbox bills one *session* per typing + pick (free tier, then per 1,000 sessions). The token resets after each pick.
+- The saved label is "Company, full address", so the URL and box show both.
+- The sublet form keeps the plain Geocoding mode: a sublet needs a real street address, not a business.

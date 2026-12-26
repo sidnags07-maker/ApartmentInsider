@@ -21,7 +21,9 @@ export async function mapboxMatrix(mode: Mode, homes: Point[], office: Point): P
   const coords = [...homes, office].map((p) => `${p.lng},${p.lat}`).join(";");
   const url = new URL(`https://api.mapbox.com/directions-matrix/v1/mapbox/${profile}/${coords}`);
   url.searchParams.set("sources", homes.map((_, i) => i).join(";")); // from each home...
-  url.searchParams.set("destinations", String(homes.length)); //        ...to the office
+  // Mapbox needs at least 2 matrix elements. With one home, also ask office->office
+  // (a second destination, ignored below) so the request is valid.
+  url.searchParams.set("destinations", homes.length === 1 ? "1;0" : String(homes.length)); // ...to the office
   url.searchParams.set("annotations", "duration,distance");
   url.searchParams.set("access_token", process.env.NEXT_PUBLIC_MAPBOX_TOKEN!);
 

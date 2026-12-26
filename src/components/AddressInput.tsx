@@ -1,6 +1,12 @@
 "use client";
 // Address box with Mapbox autocomplete. Used by the search bar (office) and the
 // sublet form (apartment). The parent owns the chosen place; this owns the typing.
+//
+// Two modes:
+// - default: Geocoding API, addresses/areas only (sublet form needs a real address)
+// - smart:   Search Box API, also finds companies and places ("Google Kirkland",
+//            "Goldman Sachs New York"). Billed per *session* (typing + one pick),
+//            so a session token ties the requests together.
 import { useEffect, useRef, useState } from "react";
 
 export type Place = {
@@ -52,6 +58,55 @@ export async function geocode(query: string, types: string, signal?: AbortSignal
   }));
 }
 
+// ---- Smart search (Mapbox Search Box API) ----
+type Suggestion = { id: string; title: string; subtitle: string; place?: Place };
+type SbSuggestion = { mapbox_id: string; name: string; feature_type: string; full_address?: string; place_formatted?: string };
+const SEARCHBOX = "https://api.mapbox.com/search/searchbox/v1";
+const token = () => process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
+
+async function smartSuggest(q: string, session: string, signal?: AbortSignal): Promise<Suggestion[]> {
+  const url = new URL(`${SEARCHBOX}/suggest`);
+  url.searchParams.set("q", q);
+  url.searchParams.set("country", "us");
+  url.searchParams.set("types", "poi,address,street,neighborhood,place,postcode");
+  url.searchParams.set("limit", "6");
+  url.searchParams.set("proximity", "ip");
+  url.searchParams.set("session_token", session);
+  url.searchParams.set("access_token", token());
+  const res = await fetch(url, { signal });
+  const data = await res.json();
+  if (!res.ok) throw new Error(`Place search failed: ${data.message ?? res.status}`);
+  return (data.suggestions ?? []).map((s: SbSuggestion) => ({
+    id: s.mapbox_id,
+    title: s.name,
+    subtitle: s.full_address ?? s.place_formatted ?? "",
+  }));
+}
+
+// The chosen suggestion's coordinates come from a second call (ends the session).
+async function smartRetrieve(s: Suggestion, session: string): Promise<Place | null> {
+  const url = new URL(`${SEARCHBOX}/retrieve/${encodeURIComponent(s.id)}`);
+  url.searchParams.set("session_token", session);
+  url.searchParams.set("access_token", token());
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok) throw new Error(`Place lookup failed: ${data.message ?? res.status}`);
+  const f = data.features?.[0];
+  if (!f) return null;
+  const ctx = f.properties.context ?? {};
+  const isAddressOnly = s.subtitle === "" || s.title === s.subtitle || s.subtitle.startsWith(s.title);
+  return {
+    id: s.id,
+    // "Goldman Sachs Headquarters, 200 West St, New York, ..." (company + where it is)
+    label: isAddressOnly ? (s.subtitle || s.title) : `${s.title}, ${s.subtitle}`,
+    lng: f.geometry.coordinates[0],
+    lat: f.geometry.coordinates[1],
+    city: ctx.place?.name ?? null,
+    state: ctx.region?.region_code ?? null,
+    zip: ctx.postcode?.name ?? null,
+  };
+}
+
 type Props = {
   initialText?: string;
   placeholder: string;
@@ -61,23 +116,32 @@ type Props = {
   resolverRef?: React.RefObject<(() => Promise<Place | null>) | null>;
   error?: string | null;
   inputClassName?: string; // e.g. a bigger box on the landing page
+  smart?: boolean; // also find companies/places by name (Search Box API)
 };
 
 export default function AddressInput({
-  initialText = "", placeholder, types = "address", onChoose, resolverRef, error, inputClassName = "",
+  initialText = "", placeholder, types = "address", onChoose, resolverRef, error, inputClassName = "", smart = false,
 }: Props) {
   const [query, setQuery] = useState(initialText);
-  const [suggestions, setSuggestions] = useState<Place[]>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const session = useRef<string>("");
   const [lookupError, setLookupError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<AbortController | null>(null);
 
-  async function fetchSuggestions(value: string): Promise<Place[]> {
+  async function fetchSuggestions(value: string): Promise<Suggestion[]> {
     inFlight.current?.abort(); // cancel the previous, now-outdated request
     const controller = new AbortController();
     inFlight.current = controller;
     try {
-      const results = await geocode(value, types, controller.signal);
+      let results: Suggestion[];
+      if (smart) {
+        session.current ||= crypto.randomUUID();
+        results = await smartSuggest(value, session.current, controller.signal);
+      } else {
+        results = (await geocode(value, types, controller.signal))
+          .map((p) => ({ id: p.id, title: p.label, subtitle: "", place: p }));
+      }
       setSuggestions(results);
       setLookupError(null);
       return results;
@@ -94,9 +158,26 @@ export default function AddressInput({
   // effects, never during render).
   useEffect(() => {
     if (!resolverRef) return;
-    resolverRef.current = async () =>
-      query.trim().length >= 3 ? ((await fetchSuggestions(query))[0] ?? null) : null;
+    resolverRef.current = async () => {
+      if (query.trim().length < 3) return null;
+      const first = (await fetchSuggestions(query))[0];
+      return first ? toPlace(first) : null;
+    };
   });
+
+  // Suggestion -> Place (smart mode needs one more call for the coordinates).
+  async function toPlace(s: Suggestion): Promise<Place | null> {
+    if (s.place) return s.place;
+    try {
+      return await smartRetrieve(s, session.current);
+    } catch (err) {
+      console.error(err);
+      setLookupError("Couldn't look up that place. Try another one.");
+      return null;
+    } finally {
+      session.current = ""; // a pick ends the billing session
+    }
+  }
 
   function onChange(value: string) {
     setQuery(value);
@@ -110,9 +191,11 @@ export default function AddressInput({
     timer.current = setTimeout(() => fetchSuggestions(value), 300);
   }
 
-  function choose(p: Place) {
-    setQuery(p.label);
+  async function choose(s: Suggestion) {
     setSuggestions([]);
+    const p = await toPlace(s);
+    if (!p) return;
+    setQuery(p.label);
     onChoose(p);
   }
 
@@ -127,11 +210,12 @@ export default function AddressInput({
         aria-label={placeholder}
       />
       {suggestions.length > 0 && (
-        <ul className="card absolute z-50 mt-2 w-full min-w-72 overflow-hidden text-left text-sm text-foreground shadow-lg">
+        <ul className="card absolute z-50 mt-2 w-full min-w-72 sm:min-w-96 overflow-hidden text-left text-sm text-foreground shadow-lg">
           {suggestions.map((s) => (
             <li key={s.id}>
               <button type="button" onClick={() => choose(s)} className="w-full px-3 py-2.5 text-left hover:bg-surface">
-                {s.label}
+                <span className="block truncate font-medium">{s.title}</span>
+                {s.subtitle && <span className="block truncate text-xs text-muted">{s.subtitle}</span>}
               </button>
             </li>
           ))}

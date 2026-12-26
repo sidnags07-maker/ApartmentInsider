@@ -33,8 +33,8 @@ export default function HeroSearch() {
     <div className="mx-auto w-full max-w-2xl">
       <form onSubmit={onSubmit} className="card flex gap-2 rounded-full p-2 shadow-[0_8px_30px_rgba(20,33,61,0.10)]">
         <AddressInput
-          placeholder="Your office address"
-          types="address,street,neighborhood,place,postcode"
+          placeholder="Company or office address"
+          smart
           onChoose={(p) => { setChosen(p); setError(null); }}
           resolverRef={resolveTyped}
           error={error}

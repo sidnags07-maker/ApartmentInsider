@@ -75,8 +75,8 @@ export default function SearchBar({ initial }: Props) {
         <span className="pl-0.5 text-xs font-bold">Office</span>
         <AddressInput
           initialText={initial.address}
-          placeholder="Your office address"
-          types="address,street,neighborhood,place,postcode"
+          placeholder="Company or office address"
+          smart
           onChoose={(p) => { setChosen(p); setError(null); }}
           resolverRef={resolveTyped}
           error={error}

@@ -60,7 +60,7 @@ npm run seed -- --reset           # delete the test user and everything they own
 ## 3D listing view usage
 
 - **Google 3D** map loads are counted in `api_usage` under `google3d` (cap `GOOGLE_3D_MONTHLY_LIMIT`, default 1000/month): `select * from api_usage where provider='google3d';` Also set a daily quota for Maps JavaScript API in Google Cloud (APIs & Services → Maps JavaScript API → Quotas) and keep the budget alert.
-- **Mapbox** (fallback 3D view, search map, card thumbnails): map loads + Static Images requests, both with large free tiers; check account.mapbox.com.
+- **Mapbox** (fallback 3D view, search map, card thumbnails, smart search sessions via the Search Box API): map loads + Static Images requests, both with large free tiers; check account.mapbox.com.
 
 ## Email in development
 
