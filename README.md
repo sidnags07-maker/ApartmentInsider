@@ -21,6 +21,8 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **Reviews from past renters**, shared by every unit in the same building (PostGIS, 15 m), star ratings on search cards
 - **🎓 Verified student badge**: verify a .edu email with a 6-digit code (hashed, rate-limited, one email per account); shown on reviews, sublets and chats
 - **Account page**: name, "I have a car" default, verification
+- **Polished, responsive UI**: landing page, evergreen + navy design system, light/dark mode that follows your device, filter sidebar with live counts, phone layout with a list/map toggle
+- **"Fits your internship"**: enter your dates and each sublet shows whether it covers your whole stay
 - **Accounts**: email/password and Google sign-in (Supabase Auth)
 - **Shareable searches**: the whole search lives in the URL
 - **Cost guards**: monthly API budget enforced in the database, commute lookups only for logged-in users
@@ -113,6 +115,8 @@ src/
     Reviews.tsx               Building reviews + average (Server Component)
     ReviewForm.tsx            Write / edit / delete your review
     Stars.tsx, VerifiedBadge.tsx
+    Landing.tsx, HeroSearch.tsx Logged-out landing page + big search box
+    Logo.tsx, Icons.tsx, EmptyState.tsx, UserMenu.tsx, LoginForm.tsx
     AccountForms.tsx          Profile form + .edu verification form
   lib/
     supabase/                 client.ts (browser), server.ts (server, user's session), admin.ts (secret key)

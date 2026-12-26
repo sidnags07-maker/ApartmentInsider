@@ -38,6 +38,9 @@ export async function geocode(query: string, types: string, signal?: AbortSignal
   url.searchParams.set("access_token", process.env.NEXT_PUBLIC_MAPBOX_TOKEN!);
   const res = await fetch(url, { signal });
   const data = await res.json();
+  // Don't fail silently: a bad request (e.g. an unsupported type) would otherwise
+  // look like "no matches" and leave the user stuck.
+  if (!res.ok) throw new Error(`Address lookup failed: ${data.message ?? res.status}`);
   return (data.features ?? []).map((f: MapboxFeature) => ({
     id: f.id,
     label: f.properties.full_address ?? f.properties.name,
@@ -57,13 +60,15 @@ type Props = {
   // Lets the parent ask "best match for what's typed" on submit.
   resolverRef?: React.RefObject<(() => Promise<Place | null>) | null>;
   error?: string | null;
+  inputClassName?: string; // e.g. a bigger box on the landing page
 };
 
 export default function AddressInput({
-  initialText = "", placeholder, types = "address", onChoose, resolverRef, error,
+  initialText = "", placeholder, types = "address", onChoose, resolverRef, error, inputClassName = "",
 }: Props) {
   const [query, setQuery] = useState(initialText);
   const [suggestions, setSuggestions] = useState<Place[]>([]);
+  const [lookupError, setLookupError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<AbortController | null>(null);
 
@@ -74,9 +79,14 @@ export default function AddressInput({
     try {
       const results = await geocode(value, types, controller.signal);
       setSuggestions(results);
+      setLookupError(null);
       return results;
-    } catch {
-      return []; // aborted or network error: keep quiet
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        console.error(err); // shows the real reason in the browser console
+        setLookupError("Address search isn't working right now. Try again in a moment.");
+      }
+      return [];
     }
   }
 
@@ -107,26 +117,27 @@ export default function AddressInput({
   }
 
   return (
-    <div className="relative min-w-64 flex-1">
+    <div className="relative min-w-0 flex-1">
       <input
         value={query}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700"
+        className={`input ${inputClassName}`}
         autoComplete="off"
+        aria-label={placeholder}
       />
       {suggestions.length > 0 && (
-        <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-md border border-gray-200 bg-white text-sm text-black shadow-lg">
+        <ul className="card absolute z-50 mt-2 w-full min-w-72 overflow-hidden text-left text-sm text-foreground shadow-lg">
           {suggestions.map((s) => (
             <li key={s.id}>
-              <button type="button" onClick={() => choose(s)} className="w-full px-3 py-2 text-left hover:bg-gray-100">
+              <button type="button" onClick={() => choose(s)} className="w-full px-3 py-2.5 text-left hover:bg-surface">
                 {s.label}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+      {(lookupError ?? error) && <p className="mt-1 text-xs text-red-500">{lookupError ?? error}</p>}
     </div>
   );
 }

@@ -35,17 +35,17 @@ export default function EmailComposer({ to, agentName, address, price, senderNam
     setTimeout(() => setCopied(false), 2000);
   }
 
-  const input = "w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700";
+  const input = "input";
   const disabledLink = "pointer-events-none opacity-40";
 
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        To: <strong>{agentName ?? "Listing agent"}</strong> <span className="text-gray-500">&lt;{to}&gt;</span>
+        To: <strong>{agentName ?? "Listing agent"}</strong> <span className="text-muted">&lt;{to}&gt;</span>
       </p>
       <input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} className={input} aria-label="Subject" />
       <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={9} className={input} aria-label="Message" />
-      <p className={`text-xs ${tooLong ? "text-red-500" : "text-gray-500"}`}>
+      <p className={`text-xs ${tooLong ? "text-red-500" : "text-muted"}`}>
         {body.length}/{MAX_EMAIL_BODY}{tooLong ? ": too long for some email apps, please shorten it" : ""}
         {body.includes("[start date]") ? " · Fill in your dates" : ""}
       </p>
@@ -56,22 +56,22 @@ export default function EmailComposer({ to, agentName, address, price, senderNam
         <span>I&apos;ve read the safety tips.</span>
       </label>
 
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-muted">
         ✉️ This opens your own email app. <strong>The agent will see your email address</strong> and reply to it directly.
         ApartmentInsider doesn&apos;t see or store this message.
       </p>
 
       <div className="flex flex-wrap gap-2">
         <a href={ready ? mailtoHref(to, subject, body) : undefined} aria-disabled={!ready}
-          className={`rounded-md bg-black px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-black ${ready ? "" : disabledLink}`}>
+          className={`btn btn-primary ${ready ? "" : disabledLink}`}>
           Open in email app
         </a>
         <a href={ready ? gmailHref(to, subject, body) : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!ready}
-          className={`rounded-md border border-gray-300 px-4 py-2 text-sm dark:border-gray-700 ${ready ? "" : disabledLink}`}>
+          className={`btn btn-secondary ${ready ? "" : disabledLink}`}>
           Open in Gmail ↗
         </a>
         <button type="button" onClick={copyAll} disabled={!ready}
-          className="rounded-md border border-gray-300 px-4 py-2 text-sm disabled:opacity-40 dark:border-gray-700">
+          className="btn btn-secondary">
           {copied ? "Copied ✓" : "Copy"}
         </button>
       </div>

@@ -56,19 +56,19 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   return (
     <div className="flex h-screen flex-col">
       <SiteHeader />
-      <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col border-x border-gray-200 dark:border-gray-800">
-        <div className="border-b border-gray-200 px-4 py-3 dark:border-gray-800">
-          <Link href="/messages" className="text-sm text-blue-600 hover:underline">← Inbox</Link>
+      <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col border-x border-border">
+        <div className="border-b border-border px-4 py-3">
+          <Link href="/messages" className="text-sm link">← Inbox</Link>
           <h1 className="flex flex-wrap items-center gap-2 font-semibold">
             {otherName}
             {other?.edu_verified && <VerifiedBadge school={other.school_domain} />}
           </h1>
           {c.listing ? (
-            <Link href={`/listings/${c.listing.id}`} className="text-xs text-gray-500 hover:underline">
+            <Link href={`/listings/${c.listing.id}`} className="text-xs text-muted hover:underline">
               ${c.listing.price_monthly.toLocaleString()}/mo · {c.listing.address}
             </Link>
           ) : (
-            <p className="text-xs text-gray-500">Listing no longer available</p>
+            <p className="text-xs text-muted">Listing no longer available</p>
           )}
         </div>
         <ChatThread conversationId={id} currentUserId={userId} otherName={otherName} initialMessages={messages} />

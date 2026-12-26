@@ -14,11 +14,22 @@ import VerifiedBadge from "@/components/VerifiedBadge";
 import { prettyPhone, safeEmail, safePhone } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { bedsLabel, priceDrop } from "@/lib/format";
+import { staticMapUrl } from "@/lib/staticMap";
+import { ArrowLeftIcon } from "@/components/Icons";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function fmtDate(d: string | null) {
   return d ? new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
+}
+
+// Browser tab title: "$2,800/mo · 200 W 15th St · ApartmentInsider"
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) return {};
+  const supabase = await createClient();
+  const { data } = await supabase.from("listings").select("price_monthly, address").eq("id", id).maybeSingle();
+  return data ? { title: `$${data.price_monthly.toLocaleString()}/mo · ${data.address.split(",")[0]}` } : {};
 }
 
 // Next 16: params is a Promise.
@@ -64,113 +75,181 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     l.property_type,
   ].filter(Boolean);
 
+  const mapUrl = l.lat != null && l.lng != null ? staticMapUrl(l.lng, l.lat) : null;
+  // Mosaic of 1, 2, 3 or 5 photos (layouts that fill a grid evenly); the rest go in a strip below.
+  const mosaicSize = photos.length >= 5 ? 5 : photos.length >= 3 ? 3 : photos.length;
+  const mosaic = photos.slice(0, mosaicSize);
+  const extra = photos.slice(mosaicSize);
+  const gridLayout = { 5: "sm:grid-cols-4 sm:grid-rows-2", 3: "sm:grid-cols-3 sm:grid-rows-2", 2: "sm:grid-cols-2" }[mosaicSize] ?? "";
+
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl space-y-6 p-6">
-        <Link href="/" className="text-sm text-blue-600 hover:underline">← Back to search</Link>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-foreground">
+          <ArrowLeftIcon className="h-4 w-4" /> Back to search
+        </Link>
 
         {l.status !== "active" && (
-          <p className="rounded-md bg-yellow-100 px-3 py-2 text-sm text-yellow-900">
+          <p className="mb-4 rounded-lg bg-amber-100 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
             {l.status === "rented" ? "Marked as rented: hidden from search." : "No longer available."}
           </p>
         )}
 
-        {photos.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {photos.map((p, i) => (
-              <div key={p.url} className={`relative aspect-[4/3] overflow-hidden rounded ${i === 0 ? "col-span-2 row-span-2" : ""}`}>
+        {/* Photos as a mosaic; no photos (most agent listings) = a map of the spot instead. */}
+        {mosaic.length > 0 ? (
+          <div className={`grid gap-2 overflow-hidden rounded-2xl ${mosaic.length > 1 ? `sm:h-[420px] ${gridLayout}` : ""}`}>
+            {mosaic.map((p, i) => (
+              <div key={p.url} className={`relative bg-surface ${
+                mosaic.length === 1 ? "aspect-[16/9] max-h-[420px] w-full"
+                : i === 0 ? `aspect-[4/3] sm:aspect-auto ${mosaicSize === 2 ? "" : "sm:col-span-2 sm:row-span-2"}`
+                : "hidden sm:block"
+              }`}>
                 <Image src={photoUrl(p.url)} alt={`Photo ${i + 1} of ${l.address}`} fill
-                  sizes="(max-width: 768px) 100vw, 768px" className="object-cover" priority={i === 0} />
+                  sizes={i === 0 ? "(max-width: 640px) 100vw, 600px" : "300px"} className="object-cover" priority={i === 0} />
+              </div>
+            ))}
+          </div>
+        ) : mapUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- Mapbox already sizes the image
+          <img src={mapUrl} alt={`Map of ${l.address}`} className="h-56 w-full rounded-2xl border border-border object-cover sm:h-80" />
+        )}
+        {(extra.length > 0 || (mosaic.length > 1)) && (
+          <div className="mt-2 flex gap-2 overflow-x-auto sm:hidden">
+            {photos.slice(1).map((p, i) => (
+              <div key={p.url} className="relative h-20 w-28 shrink-0 overflow-hidden rounded-lg">
+                <Image src={photoUrl(p.url)} alt={`Photo ${i + 2}`} fill sizes="112px" className="object-cover" />
+              </div>
+            ))}
+          </div>
+        )}
+        {extra.length > 0 && (
+          <div className="mt-2 hidden gap-2 sm:grid sm:grid-cols-6">
+            {extra.map((p, i) => (
+              <div key={p.url} className="relative aspect-[4/3] overflow-hidden rounded-lg">
+                <Image src={photoUrl(p.url)} alt={`Photo ${i + 6}`} fill sizes="180px" className="object-cover" />
               </div>
             ))}
           </div>
         )}
 
-        <div>
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-3xl font-semibold">${l.price_monthly.toLocaleString()}/mo</h1>
-            {isSublet && <span className="rounded bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-800">Sublet</span>}
-            {drop > 0 && <span className="text-sm text-green-600">↓ ${drop.toLocaleString()} below earlier price</span>}
-          </div>
-          <p className="text-gray-600 dark:text-gray-400">{facts.join(" · ")}</p>
-          <p className="mt-1">{l.address}</p>
-        </div>
-
-        {(l.available_from || l.available_to || l.min_stay_months) && (
-          <div className="rounded-md border border-gray-200 p-4 text-sm dark:border-gray-800">
-            <p><strong>Available:</strong> {fmtDate(l.available_from) ?? "now"} to {fmtDate(l.available_to) ?? "open-ended"}</p>
-            {l.min_stay_months && <p><strong>Minimum stay:</strong> {l.min_stay_months} month{l.min_stay_months > 1 ? "s" : ""}</p>}
-          </div>
-        )}
-
-        {l.description && (
-          <div>
-            <h2 className="mb-1 font-semibold">About this place</h2>
-            {/* Plain text: React escapes it, so user-written HTML can't run (no XSS). */}
-            <p className="whitespace-pre-line text-sm">{l.description}</p>
-          </div>
-        )}
-
-        {isOwner ? (
-          <div className="rounded-md border border-gray-200 p-4 dark:border-gray-800">
-            <h2 className="mb-2 font-semibold">You posted this</h2>
-            <OwnerControls id={l.id} status={l.status} />
-          </div>
-        ) : (
-          <section id="contact" className="scroll-mt-4 space-y-3 rounded-md border border-gray-200 p-4 text-sm dark:border-gray-800">
-            <h2 className="text-lg font-semibold">Contact</h2>
-
-            {isSublet ? (
-              // Sublet poster is a user: chat in the app.
-              userId ? (
-                <div className="space-y-2">
-                  <p className="flex flex-wrap items-center gap-2">
-                    Posted by {poster?.name?.split(" ")[0] ?? "a member"}
-                    {poster?.edu_verified && <VerifiedBadge school={poster.school_domain} />}
-                  </p>
-                  <MessageButton listingId={l.id} />
-                  <p className="text-xs text-gray-500">Chat inside ApartmentInsider: your email and phone stay private.</p>
-                  <SafetyTips compact />
-                </div>
-              ) : (
-                <p><Link href="/login" className="text-blue-600 hover:underline">Log in</Link> to message the poster.</p>
-              )
-            ) : (
-              <>
-                {email && (
-                  <EmailComposer to={email} agentName={l.contact_name} address={l.address}
-                    price={l.price_monthly} senderName={profile?.name ?? null} />
+        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="space-y-10">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="display text-4xl font-extrabold sm:text-5xl">
+                  ${l.price_monthly.toLocaleString()}<span className="text-lg font-normal text-muted">/mo</span>
+                </h1>
+                {isSublet && <span className="badge badge-sublet">Sublet</span>}
+                {drop > 0 && (
+                  <span className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+                    ↓ ${drop.toLocaleString()} below earlier price
+                  </span>
                 )}
-                {phone && (
-                  <div className="space-y-1">
-                    {!email && <SafetyTips compact />}
-                    <p>{l.contact_name ?? "Listing agent"}: {prettyPhone(phone)}</p>
-                    <div className="flex gap-2">
-                      <a href={`tel:${phone}`} className="rounded-md border border-gray-300 px-3 py-1.5 dark:border-gray-700">📞 Call</a>
-                      <a href={`sms:${phone}`} className="rounded-md border border-gray-300 px-3 py-1.5 dark:border-gray-700">💬 Text</a>
-                    </div>
-                    <p className="text-xs text-gray-500">Calling or texting shows the agent your phone number.</p>
-                  </div>
+              </div>
+              <p className="mt-2 text-lg">{facts.join(" · ")}</p>
+              <p className="text-muted">{l.address}</p>
+            </div>
+
+            {(l.available_from || l.available_to || l.min_stay_months) && (
+              <dl className="card grid grid-cols-2 gap-4 p-5 text-sm sm:grid-cols-3">
+                <div><dt className="text-muted">Move in</dt><dd className="font-medium">{fmtDate(l.available_from) ?? "Now"}</dd></div>
+                <div><dt className="text-muted">Move out</dt><dd className="font-medium">{fmtDate(l.available_to) ?? "Open-ended"}</dd></div>
+                {l.min_stay_months && (
+                  <div><dt className="text-muted">Minimum stay</dt><dd className="font-medium">{l.min_stay_months} month{l.min_stay_months > 1 ? "s" : ""}</dd></div>
                 )}
-                {!email && !phone && (
-                  <p className="text-gray-600 dark:text-gray-400">
-                    The listing agent didn&apos;t share direct contact details. You can reach them through Zillow.
-                  </p>
-                )}
-                <a className="inline-block rounded-md border border-gray-300 px-3 py-1.5 dark:border-gray-700"
-                  href={`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`} target="_blank" rel="noopener noreferrer">
-                  Contact on Zillow ↗
-                </a>
-              </>
+              </dl>
             )}
 
-            <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
-              <ReportButton listingId={l.id} alreadyReported={Boolean(myReport)} loggedIn={Boolean(userId)} />
-            </div>
-          </section>
-        )}
-        <Reviews listingId={l.id} userId={userId} isOwner={isOwner} />
+            {l.description && (
+              <section>
+                <h2 className="display mb-2 text-xl font-extrabold">About this place</h2>
+                {/* Plain text: React escapes it, so user-written HTML can't run (no XSS). */}
+                <p className="whitespace-pre-line leading-relaxed">{l.description}</p>
+              </section>
+            )}
+
+            {mosaic.length > 0 && mapUrl && (
+              <section>
+                <h2 className="display mb-2 text-xl font-extrabold">Location</h2>
+                {/* eslint-disable-next-line @next/next/no-img-element -- Mapbox already sizes the image */}
+                <img src={mapUrl} alt={`Map of ${l.address}`} className="h-56 w-full rounded-2xl border border-border object-cover sm:h-72" />
+              </section>
+            )}
+
+            <Reviews listingId={l.id} userId={userId} isOwner={isOwner} />
+          </div>
+
+          {/* Contact stays in view while scrolling on big screens. */}
+          <aside className="lg:sticky lg:top-20 lg:self-start">
+            {isOwner ? (
+              <div className="card p-5">
+                <h2 className="mb-3 font-semibold">You posted this</h2>
+                <OwnerControls id={l.id} status={l.status} />
+              </div>
+            ) : (
+              <section id="contact" className="card scroll-mt-20 space-y-4 p-5 text-sm shadow-sm">
+                <h2 className="display text-xl font-extrabold">Contact</h2>
+
+                {isSublet ? (
+                  // Sublet poster is a user: chat in the app.
+                  userId ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-soft font-semibold text-brand-ink">
+                          {(poster?.name?.trim()[0] ?? "?").toUpperCase()}
+                        </span>
+                        <div>
+                          <p className="font-medium">{poster?.name?.split(" ")[0] ?? "A member"}</p>
+                          {poster?.edu_verified ? <VerifiedBadge school={poster.school_domain} /> : <p className="hint">Posted this sublet</p>}
+                        </div>
+                      </div>
+                      <MessageButton listingId={l.id} />
+                      <p className="hint">Chat inside ApartmentInsider: your email and phone stay private.</p>
+                      <SafetyTips compact />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <Link href="/login" className="btn btn-primary w-full">Log in to message the poster</Link>
+                      <p className="hint">Messages stay inside ApartmentInsider.</p>
+                    </div>
+                  )
+                ) : (
+                  <>
+                    {email && (
+                      <EmailComposer to={email} agentName={l.contact_name} address={l.address}
+                        price={l.price_monthly} senderName={profile?.name ?? null} />
+                    )}
+                    {phone && (
+                      <div className="space-y-2">
+                        {!email && <SafetyTips compact />}
+                        <p><span className="font-medium">{l.contact_name ?? "Listing agent"}</span> · {prettyPhone(phone)}</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <a href={`tel:${phone}`} className="btn btn-secondary">📞 Call</a>
+                          <a href={`sms:${phone}`} className="btn btn-secondary">💬 Text</a>
+                        </div>
+                        <p className="hint">Calling or texting shows the agent your phone number.</p>
+                      </div>
+                    )}
+                    {!email && !phone && (
+                      <p className="text-muted">
+                        The listing agent didn&apos;t share direct contact details. You can reach them through Zillow.
+                      </p>
+                    )}
+                    <a className="btn btn-secondary w-full"
+                      href={`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`} target="_blank" rel="noopener noreferrer">
+                      Contact on Zillow ↗
+                    </a>
+                  </>
+                )}
+
+                <div className="border-t border-border pt-3">
+                  <ReportButton listingId={l.id} alreadyReported={Boolean(myReport)} loggedIn={Boolean(userId)} />
+                </div>
+              </section>
+            )}
+          </aside>
+        </div>
       </main>
     </div>
   );

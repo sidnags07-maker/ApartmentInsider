@@ -141,6 +141,25 @@ Every listing page has a `#contact` section; map popups have a **Contact** / **M
 
 Planned upgrade: an **email relay** (send from our domain, replies come back into the in-app inbox, user's address hidden). Needs a domain + email service; the composer UI stays the same.
 
+## UI and design system
+
+The look ("direction E") came from a design canvas comparing photo-first, commute-first and compare-first layouts: warm, photo-friendly cards with the filters and detail needed to compare places.
+
+All colors are **tokens** in `src/app/globals.css`: `--background`, `--foreground` (navy #14213d), `--surface`, `--card`, `--border`, `--muted`, `--brand` (evergreen #0b6e4f), `--brand-soft`, `--brand-ink`, `--warn`, `--on-brand` (text on a green button: white in light mode, dark in dark mode, so it passes contrast in both). Tailwind exposes them as `bg-surface`, `text-muted`, `bg-brand`, `text-on-brand`, etc. The map can't read CSS variables, so `ListingsMap.tsx` repeats `BRAND` and `INK`.
+
+- **Dark mode follows the device**; `<html data-theme="light|dark">` overrides it (testing; a future toggle).
+- **Fonts:** Plus Jakarta Sans (body) and Bricolage Grotesque (display: logo, headlines, prices; class `display`). Loaded with `next/font` in `layout.tsx`.
+- **Logo:** lowercase "apartment**insider**" (one smooth shape, the bold half carries the meaning) next to a house inside a dashed **commute ring**, the same ring the map draws around your office. `Logo.tsx`, favicon `src/app/icon.svg`.
+- **Shared classes:** `btn` + `btn-primary | btn-secondary | btn-ghost | btn-danger`, `btn-sm | btn-lg`, `input`, `label`, `hint`, `card`, `link`, `badge`, `badge-sublet`, `chip`, `display`, `map-thumb`.
+- **Header:** logo, the **pill search** (office, internship dates, budget, distance) in the middle on wide screens, own row on smaller ones; Post your place, Messages, account menu (never the email).
+- **Search page:** filter sidebar (wide screens) or drawer (smaller) | list | map.
+  - Sidebar filters run **in the browser on the loaded results** (no API calls), with **faceted counts**: each option's count = listings passing every *other* group + that option. Inside a group options are OR, across groups AND. Transit vs car is a new search (URL), since it changes which commute times are fetched.
+  - Sort (fastest, closest, cheapest, top rated) is client-side too.
+  - Cards link to the listing; hovering a card rings its pin on the map. Listings without photos show a street-grid "map" with a pin and "No photos yet".
+  - **Fits your internship** (`src/lib/fit.ts`): with `from`/`to` dates in the URL, sublets get a bar (outline = internship, fill = availability) and a note: covers your whole stay / misses your first N weeks / ends N weeks early / not free. Agent listings never state lease length, so they get one tip above the list instead of a bar each.
+- **Landing page** for logged-out visitors: headline over faint commute rings, big search, three features, "post your place" band.
+- **Listing page:** photo mosaic or Mapbox Static map, sticky contact card.
+
 ## Reviews and student verification (step 7)
 
 **Reviews are per building.** A unit's listing disappears when it's rented, but the building stays. `building_reviews()` returns every review of any listing within **15 m** (units in one building share a map point), so reviews survive listings and new listings in the same building start with history. Cards show the building average (`building_ratings()`).

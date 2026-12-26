@@ -10,7 +10,9 @@ import { createClient } from "@/lib/supabase/client";
 import { MAX_PHOTOS, PHOTO_BUCKET } from "@/lib/photos";
 import { createSublet } from "@/app/sublets/actions";
 import AddressInput, { type Place } from "./AddressInput";
+import { CameraIcon } from "./Icons";
 
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIDE = 1600; // px: plenty for a listing photo, about 300 KB as JPEG
 
 // Shrink + re-encode a photo in the browser. Re-drawing it on a canvas also DROPS its
@@ -38,7 +40,8 @@ export default function SubletForm({ userId }: { userId: string }) {
   const [status, setStatus] = useState<string | null>(null);
 
   function onPickPhotos(list: FileList | null) {
-    const picked = Array.from(list ?? []).slice(0, MAX_PHOTOS - files.length);
+    // Dropped files skip the picker's "accept" filter, so check the type here too.
+    const picked = Array.from(list ?? []).filter((f) => PHOTO_TYPES.includes(f.type)).slice(0, MAX_PHOTOS - files.length);
     const next = [...files, ...picked];
     setFiles(next);
     setPreviews((old) => [...old, ...picked.map((f) => URL.createObjectURL(f))]);
@@ -108,79 +111,97 @@ export default function SubletForm({ userId }: { userId: string }) {
     }
   }
 
-  const input = "w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700";
-  const label = "block text-sm font-medium mb-1";
+  const section = "card space-y-4 p-5 sm:p-6";
+  const heading = "text-base font-semibold";
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-5 p-6">
-      <h1 className="text-2xl font-semibold">Post a sublet</h1>
-
+    <form onSubmit={onSubmit} className="mx-auto max-w-2xl space-y-5 px-4 py-8">
       <div>
-        <span className={label}>Address</span>
-        <AddressInput placeholder="Street address of the apartment" onChoose={setPlace} resolverRef={resolveTyped} />
-        <p className="mt-1 text-xs text-gray-500">Shown publicly so renters can see where it is.</p>
+        <h1 className="display text-3xl font-extrabold">Post a sublet</h1>
+        <p className="mt-1 text-muted">Leaving for the summer? List your place for interns moving to your city.</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <label><span className={label}>Rent / month ($)</span>
-          <input name="price" type="number" min={1} max={50000} step={1} required className={input} /></label>
-        <label><span className={label}>Bedrooms</span>
-          <select name="bedrooms" className={input} defaultValue="1">
-            <option value="0">Studio</option>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select></label>
-        <label><span className={label}>Bathrooms</span>
-          <select name="bathrooms" className={input} defaultValue="1">
-            {[1, 1.5, 2, 2.5, 3].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select></label>
-        <label><span className={label}>Min stay (months)</span>
-          <input name="minStay" type="number" min={1} max={24} className={input} placeholder="Any" /></label>
-      </div>
+      <section className={section}>
+        <h2 className={heading}>The place</h2>
+        <div>
+          <span className="label">Address</span>
+          <AddressInput placeholder="Street address of the apartment" onChoose={setPlace} resolverRef={resolveTyped} />
+          <p className="hint mt-1">Shown publicly so renters can see where it is.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <label><span className="label">Rent / month</span>
+            <div className="relative">
+              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted">$</span>
+              <input name="price" type="number" min={1} max={50000} step={1} required className="input pl-6" />
+            </div></label>
+          <label><span className="label">Bedrooms</span>
+            <select name="bedrooms" className="input" defaultValue="1">
+              <option value="0">Studio</option>
+              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select></label>
+          <label><span className="label">Bathrooms</span>
+            <select name="bathrooms" className="input" defaultValue="1">
+              {[1, 1.5, 2, 2.5, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select></label>
+          <label><span className="label">Min stay</span>
+            <input name="minStay" type="number" min={1} max={24} className="input" placeholder="Months" /></label>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input name="furnished" type="checkbox" className="h-4 w-4" /> Furnished
+        </label>
+        <label className="block"><span className="label">Description</span>
+          <textarea name="description" rows={5} maxLength={4000} className="input"
+            placeholder="Roommates, laundry, nearest subway, what's included, house rules…" /></label>
+      </section>
 
-      <div className="grid grid-cols-2 gap-4">
-        <label><span className={label}>Available from</span>
-          <input name="availableFrom" type="date" required className={input} /></label>
-        <label><span className={label}>Available until</span>
-          <input name="availableTo" type="date" required className={input} /></label>
-      </div>
+      <section className={section}>
+        <h2 className={heading}>Dates</h2>
+        <div className="grid grid-cols-2 gap-4">
+          <label><span className="label">Available from</span>
+            <input name="availableFrom" type="date" required className="input" /></label>
+          <label><span className="label">Available until</span>
+            <input name="availableTo" type="date" required className="input" /></label>
+        </div>
+      </section>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input name="furnished" type="checkbox" /> Furnished
-      </label>
-
-      <label className="block"><span className={label}>Description</span>
-        <textarea name="description" rows={5} maxLength={4000} className={input}
-          placeholder="Roommates, laundry, nearest subway, what's included, house rules…" /></label>
-
-      <div>
-        <span className={label}>Photos (up to {MAX_PHOTOS})</span>
-        <input type="file" accept="image/jpeg,image/png,image/webp" multiple
-          onChange={(e) => { onPickPhotos(e.target.files); e.target.value = ""; }}
-          disabled={files.length >= MAX_PHOTOS} className="text-sm" />
+      <section className={section}>
+        <h2 className={heading}>Photos</h2>
+        {files.length < MAX_PHOTOS && (
+          <label
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); onPickPhotos(e.dataTransfer.files); }}
+            className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border bg-surface px-4 py-8 text-center transition-colors hover:border-brand has-focus-visible:border-brand"
+          >
+            <CameraIcon className="h-7 w-7 text-brand" />
+            <span className="font-medium">Add photos</span>
+            <span className="hint">Click or drag here · JPG, PNG or WebP · up to {MAX_PHOTOS} · the first is the cover</span>
+            <input type="file" accept={PHOTO_TYPES.join(",")} multiple className="sr-only"
+              onChange={(e) => { onPickPhotos(e.target.files); e.target.value = ""; }} />
+          </label>
+        )}
         {previews.length > 0 && (
-          <div className="mt-3 grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {previews.map((src, i) => (
               <div key={src} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local blob: preview */}
-                <img src={src} alt={`Photo ${i + 1}`} className="aspect-square w-full rounded object-cover" />
-                <button type="button" onClick={() => removePhoto(i)}
-                  className="absolute right-1 top-1 rounded bg-black/70 px-1.5 text-xs text-white">✕</button>
-                {i === 0 && <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 text-xs text-white">Cover</span>}
+                <img src={src} alt={`Photo ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" />
+                <button type="button" onClick={() => removePhoto(i)} aria-label={`Remove photo ${i + 1}`}
+                  className="absolute top-1 right-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-xs text-white">✕</button>
+                {i === 0 && <span className="badge absolute bottom-1 left-1 bg-black/70 text-white">Cover</span>}
               </div>
             ))}
           </div>
         )}
-        <p className="mt-1 text-xs text-gray-500">Photos are resized and their location data is removed before upload.</p>
-      </div>
+        <p className="hint">🔒 Photos are resized and their location data is removed before upload.</p>
+      </section>
 
       <label className="flex items-start gap-2 text-sm">
-        <input name="allowed" type="checkbox" required className="mt-1" />
+        <input name="allowed" type="checkbox" required className="mt-0.5 h-4 w-4" />
         <span>I&apos;m allowed to sublet this place (my lease or landlord permits it).</span>
       </label>
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
-      <button disabled={status !== null}
-        className="rounded-md bg-black px-5 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black">
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
+      <button disabled={status !== null} className="btn btn-primary btn-lg w-full sm:w-auto">
         {status ?? "Post sublet"}
       </button>
     </form>

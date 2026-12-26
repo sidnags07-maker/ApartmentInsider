@@ -90,7 +90,7 @@ export default function ChatThread({ conversationId, currentUserId, otherName, i
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
         {messages.length === 0 && (
-          <p className="text-center text-sm text-gray-500">
+          <p className="text-center text-sm text-muted">
             Say hi to {otherName}. Ask about the dates, roommates, and how to see the place.
           </p>
         )}
@@ -99,10 +99,10 @@ export default function ChatThread({ conversationId, currentUserId, otherName, i
           return (
             <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm ${
-                mine ? "bg-blue-600 text-white" : "bg-gray-100 text-black dark:bg-gray-800 dark:text-white"}`}>
+                mine ? "bg-brand text-on-brand" : "bg-surface text-foreground ring-1 ring-border"}`}>
                 {/* Plain text: React escapes it, so nobody can inject HTML into your chat. */}
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                <p className={`mt-0.5 text-[10px] ${mine ? "text-blue-100" : "text-gray-500"}`}>{timeLabel(m.sent_at)}</p>
+                <p className={`mt-0.5 text-[10px] ${mine ? "opacity-75" : "text-muted"}`}>{timeLabel(m.sent_at)}</p>
               </div>
             </div>
           );
@@ -110,7 +110,7 @@ export default function ChatThread({ conversationId, currentUserId, otherName, i
         <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={onSend} className="flex gap-2 border-t border-gray-200 p-3 dark:border-gray-800">
+      <form onSubmit={onSend} className="flex gap-2 border-t border-border p-3">
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -124,14 +124,14 @@ export default function ChatThread({ conversationId, currentUserId, otherName, i
           rows={1}
           maxLength={MAX_MESSAGE}
           placeholder={`Message ${otherName}…`}
-          className="min-h-10 flex-1 resize-none rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700"
+          className="input min-h-10 flex-1 resize-none"
         />
         <button disabled={sending || !draft.trim()}
-          className="rounded-md bg-blue-600 px-4 text-sm font-medium text-white disabled:opacity-50">
+          className="btn btn-primary">
           Send
         </button>
       </form>
-      <p className="px-3 pb-2 text-[11px] text-gray-500">
+      <p className="px-3 pb-2 text-[11px] text-muted">
         {error ? <span className="text-red-500">{error}</span> : live ? "● Live" : "Connecting…"}
         {" · "}Never send deposits before seeing the place or confirming the lease.
       </p>

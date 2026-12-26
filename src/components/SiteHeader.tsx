@@ -1,42 +1,45 @@
-// Top bar on every page: logo, nav, who's logged in. Server Component.
+// Top bar on every page: logo, nav, account menu. Server Component.
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import Logo from "./Logo";
 import UnreadBadge from "./UnreadBadge";
+import UserMenu from "./UserMenu";
+import { PlusIcon } from "./Icons";
 
 export default async function SiteHeader({ children }: { children?: React.ReactNode }) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
   const { data: profile } = userId
-    ? await supabase.from("profiles").select("name").eq("id", userId).single()
+    ? await supabase.from("profiles").select("name, edu_verified").eq("id", userId).single()
     : { data: null };
   const { data: unread } = userId ? await supabase.rpc("unread_conversation_count") : { data: 0 };
 
   return (
-    <header className="space-y-3 border-b border-gray-200 px-4 py-3 dark:border-gray-800">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/" className="text-lg font-semibold">ApartmentInsider</Link>
-        <nav className="flex items-center gap-3 text-sm">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 md:px-8 lg:flex-nowrap">
+        <Link href="/" aria-label="ApartmentInsider home" className="order-1 shrink-0">
+          <Logo compact={Boolean(children)} />
+        </Link>
+        {/* Search pill: centered on wide screens, its own row on phones/tablets. */}
+        {children && <div className="order-3 w-full lg:order-2 lg:max-w-3xl lg:flex-1">{children}</div>}
+        <nav className="order-2 flex items-center gap-1 text-sm font-semibold lg:order-3">
           {userId ? (
             <>
-              <Link href="/sublets/new" className="rounded-md bg-black px-3 py-1.5 text-white dark:bg-white dark:text-black">
-                + Post a sublet
-              </Link>
+              <Link href="/sublets/new" className="btn btn-ghost btn-sm hidden sm:inline-flex">Post your place</Link>
+              <Link href="/sublets/new" className="btn btn-ghost btn-sm sm:hidden" aria-label="Post your place"><PlusIcon className="h-5 w-5" /></Link>
               <UnreadBadge initialCount={typeof unread === "number" ? unread : 0} userId={userId} />
-              <Link href="/my-listings" className="hover:underline">My listings</Link>
-              <Link href="/account" className="text-gray-500 hover:underline">{profile?.name ?? auth?.claims?.email}</Link>
-              <form action="/auth/signout" method="post">
-                <button className="rounded-md border border-gray-300 px-3 py-1">Log out</button>
-              </form>
+              {/* Never show the email here: it would be visible on every screen share. */}
+              <UserMenu name={profile?.name ?? null} verified={Boolean(profile?.edu_verified)} />
             </>
           ) : (
-            <Link href="/login" className="rounded-md bg-black px-3 py-1.5 text-white dark:bg-white dark:text-black">
-              Log in
-            </Link>
+            <>
+              <Link href="/login" className="btn btn-ghost btn-sm">Log in</Link>
+              <Link href="/login?mode=signup" className="btn btn-primary btn-sm">Sign up</Link>
+            </>
           )}
         </nav>
       </div>
-      {children}
     </header>
   );
 }

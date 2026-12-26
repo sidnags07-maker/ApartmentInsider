@@ -1,12 +1,16 @@
 // /my-listings: the sublets you've posted, with their status and controls.
 import Image from "next/image";
 import Link from "next/link";
+import EmptyState from "@/components/EmptyState";
+import { HomeIcon } from "@/components/Icons";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import OwnerControls from "@/components/OwnerControls";
 import { photoUrl } from "@/lib/photos";
 import { bedsLabel } from "@/lib/format";
+
+export const metadata = { title: "My listings" };
 
 export default async function MyListingsPage() {
   const supabase = await createClient();
@@ -24,19 +28,23 @@ export default async function MyListingsPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl space-y-4 p-6">
-        <h1 className="text-2xl font-semibold">My listings</h1>
+      <main className="mx-auto max-w-3xl space-y-5 px-4 py-8">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="display text-3xl font-extrabold">My listings</h1>
+          {listings?.length ? <Link href="/sublets/new" className="btn btn-secondary btn-sm">+ New sublet</Link> : null}
+        </div>
         {!listings?.length && (
-          <p className="text-gray-500">
-            You haven&apos;t posted anything yet. <Link href="/sublets/new" className="text-blue-600 hover:underline">Post a sublet</Link>
-          </p>
+          <EmptyState icon={<HomeIcon className="h-6 w-6" />} title="You haven't posted anything yet"
+            action={<Link href="/sublets/new" className="btn btn-primary">Post a sublet</Link>}>
+            Leaving for the summer? List your place and interns moving to your city can message you.
+          </EmptyState>
         )}
         <ul className="space-y-3">
           {listings?.map((l) => {
             const cover = [...(l.listing_photos ?? [])].sort((a, b) => a.position - b.position)[0];
             return (
-              <li key={l.id} className="flex gap-4 rounded-md border border-gray-200 p-3 dark:border-gray-800">
-                <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-gray-900">
+              <li key={l.id} className="card flex gap-4 p-3">
+                <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-lg bg-surface">
                   {cover && <Image src={photoUrl(cover.url)} alt="" fill sizes="128px" className="object-cover" />}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
@@ -44,12 +52,12 @@ export default async function MyListingsPage() {
                     <Link href={`/listings/${l.id}`} className="font-semibold hover:underline">
                       ${l.price_monthly.toLocaleString()}/mo · {bedsLabel(l.bedrooms)}
                     </Link>
-                    <span className={`rounded px-2 py-0.5 text-xs ${l.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-700"}`}>
+                    <span className={`badge ${l.status === "active" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-surface text-muted ring-1 ring-border"}`}>
                       {l.status === "active" ? "Live" : "Rented"}
                     </span>
                   </div>
-                  <p className="truncate text-sm text-gray-500">{l.address}</p>
-                  <p className="text-xs text-gray-500">{l.available_from} to {l.available_to}</p>
+                  <p className="truncate text-sm text-muted">{l.address}</p>
+                  <p className="text-xs text-muted">{l.available_from} to {l.available_to}</p>
                   <OwnerControls id={l.id} status={l.status} />
                 </div>
               </li>

@@ -32,23 +32,23 @@ export default async function Reviews({ listingId, userId, isOwner }: {
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline gap-3">
-        <h2 className="text-lg font-semibold">Reviews from past renters</h2>
+        <h2 className="display text-xl font-extrabold">Reviews from past renters</h2>
         {reviews.length > 0 && (
           <span className="text-sm"><Stars value={avg} /> {avg.toFixed(1)} · {reviews.length} review{reviews.length > 1 ? "s" : ""}</span>
         )}
       </div>
-      <p className="-mt-3 text-xs text-gray-500">Includes reviews of other units in this building.</p>
+      <p className="-mt-3 text-xs text-muted">Includes reviews of other units in this building.</p>
 
-      {reviews.length === 0 && <p className="text-sm text-gray-500">No reviews yet for this building.</p>}
+      {reviews.length === 0 && <p className="text-sm text-muted">No reviews yet for this building.</p>}
       <ul className="space-y-3">
         {reviews.map((r) => (
-          <li key={r.id} className="rounded-md border border-gray-200 p-3 dark:border-gray-800">
+          <li key={r.id} className="card p-4">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Stars value={r.rating} />
               <span className="font-medium">{r.reviewer_first_name ?? "Member"}{r.is_mine ? " (you)" : ""}</span>
               {r.reviewer_verified && <VerifiedBadge school={r.school_domain} />}
             </div>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-xs text-muted">
               Stayed {month(r.stayed_from)} to {month(r.stayed_to)} · {r.this_unit ? "this unit" : "another unit in this building"}
             </p>
             {/* Plain text: React escapes it, so review text can't inject HTML. */}
@@ -60,7 +60,7 @@ export default async function Reviews({ listingId, userId, isOwner }: {
       {userId && !isOwner && (
         <ReviewForm listingId={listingId} existing={mine ?? null} verified={Boolean(me?.edu_verified)} />
       )}
-      {!userId && <p className="text-sm text-gray-500">Log in to write a review.</p>}
+      {!userId && <p className="text-sm text-muted"><a href="/login" className="link">Log in</a> to write a review.</p>}
     </section>
   );
 }

@@ -9,6 +9,7 @@ import { METERS_PER_MILE } from "@/lib/format";
 import { COMMUTE_LIMIT, getCommutes, modesFor } from "@/lib/commute/getCommutes";
 import type { Mode } from "@/lib/commute/types";
 import { getAreaStatus } from "@/lib/rentcast/refresh";
+import Landing from "@/components/Landing";
 
 // Default view before anyone searches: Midtown Manhattan, 5 miles.
 const DEFAULT_CENTER = { lat: 40.7549, lng: -73.984 };
@@ -33,6 +34,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const maxPrice = num(sp.maxPrice, 1, 1_000_000);
   const minBeds = num(sp.minBeds, 0, 10);
   const subletsOnly = sp.sublets === "1";
+  // Internship dates (for the "fits your internship" bar). Only well-formed dates.
+  const date = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const from = date(sp.from);
+  const to = date(sp.to);
 
   const center = hasOffice ? { lat, lng } : DEFAULT_CENTER;
   const radiusM = Math.round(radiusMi * METERS_PER_MILE);
@@ -42,6 +47,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   // getClaims() verifies the token's signature, so this can't be faked with an edited cookie.
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
+
+  // First visit, logged out, no search yet: explain the app instead of dropping them on a map.
+  if (!userId && !hasOffice && !subletsOnly) return <Landing />;
+
   const { data: profile } = userId
     ? await supabase.from("profiles").select("has_car").eq("id", userId).single()
     : { data: null };
@@ -104,11 +113,11 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             address,
             lat: hasOffice ? lat : null,
             lng: hasOffice ? lng : null,
-            radius: radiusMi,
-            maxPrice,
-            minBeds,
+            radius: String(radiusMi),
+            maxPrice: maxPrice ? String(maxPrice) : "",
+            from: from ?? "",
+            to: to ?? "",
             hasCar,
-            sort,
             subletsOnly,
           }}
         />
@@ -126,12 +135,9 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             area={{ lat: center.lat, lng: center.lng, radiusM }}
             needsRefresh={areaStatus !== "fresh"}
             loggedIn={Boolean(userId)}
-            commuteNote={
-              !office ? null
-              : !userId ? "Log in to see commute times."
-              : sort === "commute" ? `fastest ${hasCar ? "drive" : "transit"} first (closest ${COMMUTE_LIMIT} checked)`
-              : "closest first"
-            }
+            commuteChecked={Math.min(COMMUTE_LIMIT, results.length)}
+            internship={{ from, to }}
+            initialSort={canCommute && sort === "commute" ? "commute" : "distance"}
           />
         )}
       </main>

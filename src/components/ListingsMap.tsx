@@ -42,12 +42,17 @@ type Props = {
   center: [number, number]; // [lng, lat]
   office: Office | null;
   selectedId: string | null;
+  hoveredId?: string | null; // card under the mouse: its pin gets highlighted
   onSelect: (id: string | null) => void;
 };
 
+// Map colors can't read CSS variables, so the brand colors are repeated here.
+const BRAND = "#0b6e4f";
+const INK = "#14213d";
+
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
-export default function ListingsMap({ listings, center, office, selectedId, onSelect }: Props) {
+export default function ListingsMap({ listings, center, office, selectedId, hoveredId = null, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const popupRef = useRef<mapboxgl.Popup | null>(null);
@@ -82,14 +87,14 @@ export default function ListingsMap({ listings, center, office, selectedId, onSe
         type: "fill",
         source: "office",
         filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": "#2563eb", "fill-opacity": 0.08 },
+        paint: { "fill-color": BRAND, "fill-opacity": 0.07 },
       });
       map.addLayer({
         id: "office-radius-outline",
         type: "line",
         source: "office",
         filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "line-color": "#2563eb", "line-width": 1.5, "line-dasharray": [2, 2] },
+        paint: { "line-color": BRAND, "line-width": 2, "line-dasharray": [2, 2] },
       });
       map.addLayer({
         id: "office-point",
@@ -97,7 +102,7 @@ export default function ListingsMap({ listings, center, office, selectedId, onSe
         source: "office",
         filter: ["==", ["geometry-type"], "Point"],
         paint: {
-          "circle-color": "#dc2626",
+          "circle-color": INK,
           "circle-radius": 9,
           "circle-stroke-width": 3,
           "circle-stroke-color": "#fff",
@@ -118,7 +123,7 @@ export default function ListingsMap({ listings, center, office, selectedId, onSe
         source: "listings",
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": ["step", ["get", "point_count"], "#60a5fa", 25, "#3b82f6", 100, "#1d4ed8"],
+          "circle-color": ["step", ["get", "point_count"], "#3d4b6b", 25, "#27365a", 100, INK],
           "circle-radius": ["step", ["get", "point_count"], 16, 25, 22, 100, 30],
           "circle-stroke-width": 2,
           "circle-stroke-color": "#fff",
@@ -142,10 +147,11 @@ export default function ListingsMap({ listings, center, office, selectedId, onSe
         source: "listings",
         filter: ["!", ["has", "point_count"]],
         paint: {
-          "circle-color": "#111827",
-          "circle-radius": 17,
-          "circle-stroke-width": 2,
-          "circle-stroke-color": "#fff",
+          // Agent listings white, sublets in the brand green so they stand out.
+          "circle-color": ["case", ["get", "sublet"], BRAND, "#ffffff"],
+          "circle-radius": 18,
+          "circle-stroke-width": 1.5,
+          "circle-stroke-color": ["case", ["get", "sublet"], "#ffffff", "#c9ced8"],
         },
       });
       map.addLayer({
@@ -159,8 +165,17 @@ export default function ListingsMap({ listings, center, office, selectedId, onSe
           "text-size": 11,
           "text-allow-overlap": true,
         },
-        paint: { "text-color": "#fff" },
+        paint: { "text-color": ["case", ["get", "sublet"], "#ffffff", INK] },
       });
+
+      // Highlight ring for the card under the mouse (filter set in effect 5).
+      map.addLayer({
+        id: "listing-hover",
+        type: "circle",
+        source: "listings",
+        filter: ["==", ["get", "id"], ""],
+        paint: { "circle-radius": 22, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 3, "circle-stroke-color": INK },
+      }, "listing-price");
 
       map.on("click", "clusters", (e) => {
         const feature = e.features?.[0];
@@ -205,7 +220,7 @@ export default function ListingsMap({ listings, center, office, selectedId, onSe
       features: listings.map((l) => ({
         type: "Feature",
         geometry: { type: "Point", coordinates: [l.lng, l.lat] },
-        properties: { id: l.id, priceLabel: shortPrice(l.price_monthly) },
+        properties: { id: l.id, priceLabel: shortPrice(l.price_monthly), sublet: l.source === "user" },
       })),
     });
 
@@ -263,6 +278,13 @@ export default function ListingsMap({ listings, center, office, selectedId, onSe
     map.easeTo({ center: [listing.lng, listing.lat], duration: 500 });
   }, [selectedId, loaded]);
 
+  // 5. Card hovered in the list: ring its pin.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    map.setFilter("listing-hover", ["==", ["get", "id"], hoveredId ?? ""]);
+  }, [hoveredId, loaded]);
+
   // Wrapper fills the space; Mapbox's CSS forces its own container to position: relative.
   return (
     <div className="absolute inset-0">
@@ -286,17 +308,17 @@ function circlePolygon({ lat, lng, radiusM }: Office): GeoJSON.Polygon {
 // Builds the popup with DOM methods + textContent, never raw HTML strings,
 // so text from the API can't inject scripts into our page (XSS).
 function buildPopup(l: MapListing): HTMLElement {
-  const root = el("div", "text-black text-sm space-y-1 pr-4");
+  const root = el("div", "text-[#14213d] text-sm space-y-1 pr-4");
   if (l.cover_photo) {
     const img = document.createElement("img");
     img.src = photoUrl(l.cover_photo);
     img.alt = "";
-    img.className = "mb-1 h-28 w-full rounded object-cover";
+    img.className = "mb-1 h-28 w-full rounded-lg object-cover";
     root.append(img);
   }
   root.append(el("div", "text-lg font-semibold", `$${l.price_monthly.toLocaleString()}/mo`));
   if (l.source === "user") {
-    root.append(el("div", "text-purple-700 font-medium", `Sublet · ${l.available_from} to ${l.available_to}`));
+    root.append(el("div", "text-emerald-800 font-medium", `Sublet · ${l.available_from} to ${l.available_to}`));
   }
 
   const details = [
@@ -306,9 +328,9 @@ function buildPopup(l: MapListing): HTMLElement {
     l.property_type,
   ].filter(Boolean);
   root.append(el("div", "text-gray-700", details.join(" · ")));
-  root.append(el("div", "text-gray-500", l.address));
+  root.append(el("div", "text-muted", l.address));
   if (l.distance_m != null) {
-    root.append(el("div", "text-blue-700", `${milesLabel(l.distance_m)} from your office (straight line)`));
+    root.append(el("div", "text-slate-600", `${milesLabel(l.distance_m)} from your office (straight line)`));
   }
   for (const [mode, leg] of Object.entries(l.commute ?? {}) as [Mode, Commutes[Mode]][]) {
     if (leg === undefined) continue;
@@ -330,16 +352,16 @@ function buildPopup(l: MapListing): HTMLElement {
 
   const buttons = el("div", "flex gap-2 mt-2");
   const contactLink = link(`/listings/${encodeURIComponent(l.id)}#contact`, l.source === "user" ? "Message" : "Contact");
-  contactLink.className = "inline-block rounded bg-blue-600 px-3 py-1.5 text-white no-underline";
+  contactLink.className = "inline-block rounded-full bg-[#0b6e4f] px-3.5 py-1.5 font-semibold text-white no-underline hover:bg-[#095c42]";
   buttons.append(contactLink);
-  const detailsLink = link(`/listings/${encodeURIComponent(l.id)}`, "Details →");
-  detailsLink.className = "inline-block rounded border border-gray-400 px-3 py-1.5 text-black no-underline";
+  const detailsLink = link(`/listings/${encodeURIComponent(l.id)}`, "Details");
+  detailsLink.className = "inline-block rounded-full border border-slate-300 px-3 py-1.5 text-slate-900 no-underline hover:bg-slate-50";
   buttons.append(detailsLink);
   if (l.source !== "user") {
     // RentCast gives no listing URL, so deep-link to Zillow's page for this exact
     // address ("_rb" = "go straight to the property"), not a search results page.
     const zillow = link(`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`, "Zillow ↗", true);
-    zillow.className = "inline-block rounded border border-gray-400 px-3 py-1.5 text-black no-underline";
+    zillow.className = "inline-block rounded-full border border-slate-300 px-3 py-1.5 text-slate-900 no-underline hover:bg-slate-50";
     buttons.append(zillow);
   }
   root.append(buttons);
@@ -357,7 +379,7 @@ function link(href: string, text: string, newTab = false) {
   const a = document.createElement("a");
   a.href = href;
   a.textContent = text;
-  a.className = "block text-blue-700 underline";
+  a.className = "block text-[#0b6e4f] underline";
   if (newTab) {
     a.target = "_blank";
     a.rel = "noopener noreferrer";

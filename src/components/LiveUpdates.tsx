@@ -77,7 +77,7 @@ export default function LiveUpdates({ area, needsRefresh, loggedIn }: Props) {
   const outcome = result?.key === areaKey ? result.outcome : null;
   const text = message(outcome, needsRefresh, loggedIn);
   if (!text) return null;
-  return <p className="px-4 py-1.5 text-xs text-gray-500">{text}</p>;
+  return <p className="px-4 py-1.5 text-xs text-muted">{text}</p>;
 }
 
 function message(outcome: Outcome | null, needsRefresh: boolean, loggedIn: boolean): string | null {

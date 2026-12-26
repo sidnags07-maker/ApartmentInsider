@@ -24,7 +24,7 @@ export default function OwnerControls({ id, status, afterDelete = "/my-listings"
     });
   }
 
-  const btn = "rounded-md border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-gray-700";
+  const btn = "btn btn-secondary btn-sm";
   return (
     <div className="flex flex-wrap items-center gap-2">
       {status === "active" ? (

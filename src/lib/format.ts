@@ -13,9 +13,10 @@ export function bedsLabel(beds: number | null) {
 
 export const METERS_PER_MILE = 1609.344;
 
-// 1287 -> "0.8 mi"
+// 1287 -> "0.8 mi", 40 -> "< 0.1 mi"
 export function milesLabel(meters: number) {
-  return `${(meters / METERS_PER_MILE).toFixed(1)} mi`;
+  const mi = meters / METERS_PER_MILE;
+  return mi < 0.05 ? "< 0.1 mi" : `${mi.toFixed(1)} mi`;
 }
 
 // How much lower the price is than its highest earlier asking price (0 if none).
@@ -24,8 +25,9 @@ export function priceDrop(current: number, history: { price: number }[] | null) 
   return highest - current;
 }
 
-// 24 -> "24 min", 72 -> "1h 12m"
+// 24 -> "24 min", 72 -> "1h 12m", 0 -> "< 1 min" (same building as the office)
 export function minutesLabel(min: number) {
+  if (min < 1) return "< 1 min";
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)}h ${min % 60}m`;
 }
 

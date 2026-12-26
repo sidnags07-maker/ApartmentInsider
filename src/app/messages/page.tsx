@@ -5,6 +5,10 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import { photoUrl } from "@/lib/photos";
+import EmptyState from "@/components/EmptyState";
+import { InboxIcon } from "@/components/Icons";
+
+export const metadata = { title: "Messages" };
 
 type Row = {
   id: string;
@@ -42,12 +46,15 @@ export default async function InboxPage() {
   return (
     <div className="min-h-screen">
       <SiteHeader />
-      <main className="mx-auto max-w-2xl p-6">
-        <h1 className="mb-4 text-2xl font-semibold">Messages</h1>
+      <main className="mx-auto max-w-2xl px-4 py-8">
+        <h1 className="mb-5 display text-3xl font-extrabold">Messages</h1>
         {rows.length === 0 && (
-          <p className="text-gray-500">No conversations yet. Open a sublet and click &quot;Message the poster&quot;.</p>
+          <EmptyState icon={<InboxIcon className="h-6 w-6" />} title="No conversations yet"
+            action={<Link href="/?sublets=1" className="btn btn-primary">Browse sublets</Link>}>
+            Open a sublet and click &quot;Message the poster&quot;. Your chats will show up here.
+          </EmptyState>
         )}
-        <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+        <ul className={rows.length ? "card divide-y divide-border overflow-hidden" : ""}>
           {rows.map((c) => {
             const last = c.messages[0];
             const iAmRenter = c.renter_id === userId;
@@ -56,21 +63,21 @@ export default async function InboxPage() {
             const cover = c.listing?.listing_photos?.sort((a, b) => a.position - b.position)[0];
             return (
               <li key={c.id}>
-                <Link href={`/messages/${c.id}`} className="flex gap-3 py-3 hover:bg-gray-50 dark:hover:bg-gray-900">
-                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded bg-gray-100 dark:bg-gray-900">
+                <Link href={`/messages/${c.id}`} className="flex gap-3 px-4 py-3.5 hover:bg-surface">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded bg-surface">
                     {cover && <Image src={photoUrl(cover.url)} alt="" fill sizes="56px" className="object-cover" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className={unread ? "font-semibold" : ""}>
-                        {other} <span className="text-xs text-gray-500">{iAmRenter ? "(poster)" : "(interested renter)"}</span>
+                        {other} <span className="text-xs text-muted">{iAmRenter ? "(poster)" : "(interested renter)"}</span>
                       </span>
-                      {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-600" aria-label="Unread" />}
+                      {unread && <span className="h-2 w-2 shrink-0 rounded-full bg-brand" aria-label="Unread" />}
                     </div>
-                    <p className="truncate text-xs text-gray-500">
+                    <p className="truncate text-xs text-muted">
                       {c.listing ? `$${c.listing.price_monthly.toLocaleString()}/mo · ${c.listing.address}` : "Listing no longer available"}
                     </p>
-                    <p className={`truncate text-sm ${unread ? "text-black dark:text-white" : "text-gray-500"}`}>
+                    <p className={`truncate text-sm ${unread ? "text-foreground" : "text-muted"}`}>
                       {last ? `${last.sender_id === userId ? "You: " : ""}${last.body}` : "No messages yet"}
                     </p>
                   </div>

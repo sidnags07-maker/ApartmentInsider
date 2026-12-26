@@ -2,6 +2,9 @@
 
 Every problem we actually hit while building, with the cause and the fix.
 
+## Header says "Account" with a "?" avatar
+That account has no name (older email sign-ups weren't asked for one). Set it in **Account → Name**. New email sign-ups are asked for a name.
+
 ## Setup and keys
 
 **App can't connect to Supabase / env values look wrong**

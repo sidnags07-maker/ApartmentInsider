@@ -4,8 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveProfile, sendEduCode, verifyEduCode } from "@/app/account/actions";
 
-const input = "w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700";
-const button = "rounded-md bg-black px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-white dark:text-black";
+const input = "input";
+const button = "btn btn-primary";
 
 export function ProfileForm({ name, hasCar }: { name: string; hasCar: boolean }) {
   const [n, setN] = useState(name);
@@ -17,7 +17,7 @@ export function ProfileForm({ name, hasCar }: { name: string; hasCar: boolean })
       e.preventDefault();
       start(async () => { const r = await saveProfile(n, car); setMsg(r.ok ? r.message ?? "Saved." : r.error); });
     }}>
-      <label className="block text-sm"><span className="mb-1 block font-medium">Name</span>
+      <label className="block text-sm"><span className="label">Name</span>
         <input value={n} onChange={(e) => setN(e.target.value)} maxLength={80} className={input} /></label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={car} onChange={(e) => setCar(e.target.checked)} />
@@ -25,7 +25,7 @@ export function ProfileForm({ name, hasCar }: { name: string; hasCar: boolean })
       </label>
       <div className="flex items-center gap-3">
         <button disabled={pending} className={button}>Save</button>
-        {msg && <span className="text-sm text-gray-500">{msg}</span>}
+        {msg && <span className="text-sm text-muted">{msg}</span>}
       </div>
     </form>
   );
@@ -70,7 +70,7 @@ export function EduVerifyForm() {
         </form>
       )}
       {msg && <p className={`text-sm ${msg.error ? "text-red-500" : "text-green-600"}`}>{msg.text}</p>}
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-muted">
         Your school email stays private. Others only see the badge and your school&apos;s domain (e.g. iu.edu).
       </p>
     </div>
