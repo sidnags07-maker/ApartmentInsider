@@ -50,6 +50,7 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    | 007 | `20261225050000_live_refresh.sql` | API budget counter, area freshness + lock, expiry |
    | 008 | `20261226000000_sublets.sql` | Sublet description, `listing-photos` storage bucket + rules, new `search_listings` |
    | 009 | `20261226010000_messaging.sql` | Inbox order, read tracking, unread count, live message delivery |
+   | 010 | `20261226020000_listing_reports.sql` | Report a listing; 3 reports hide it (`listings.hidden`) |
 
    Check each one says "Success". If one fails, fix it before running the next (see DATABASE.md for what each creates).
 

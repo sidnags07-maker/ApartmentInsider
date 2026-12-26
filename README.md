@@ -16,6 +16,8 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **Post a sublet**: address autocomplete, dates, furnished, up to 8 photos (resized and stripped of GPS data in the browser), shows up live on everyone's map
 - **Listing pages and "My listings"**: details, photo gallery, mark as rented, delete
 - **Messaging**: renters chat with sublet posters inside the app; messages arrive live, unread badge in the header, emails and phones stay private
+- **One Contact button on every listing**: in-app chat for sublets, an email composer for agent listings (sends from your own email app), Call/Text, or Zillow, with a scam-safety checklist and strict checks on outside contact data
+- **Report a listing**: three reports from different users hide it automatically
 - **Accounts**: email/password and Google sign-in (Supabase Auth)
 - **Shareable searches**: the whole search lives in the URL
 - **Cost guards**: monthly API budget enforced in the database, commute lookups only for logged-in users
@@ -86,6 +88,7 @@ src/
     messages/page.tsx         Inbox
     messages/[id]/page.tsx    One conversation
     messages/actions.ts       Server Actions: start conversation, send, mark read
+    listings/actions.ts       Server Action: report a listing
   components/
     SearchBar.tsx             Address autocomplete + filters, writes the search to the URL
     SearchResults.tsx         List + map side by side, shared selection
@@ -98,6 +101,9 @@ src/
     ChatThread.tsx            Live chat window
     UnreadBadge.tsx           Header "Messages" link with live unread count
     MessageButton.tsx         "Message the poster" form
+    EmailComposer.tsx         Write an email to an agent, open it in your email app
+    SafetyTips.tsx            Rental-scam checklist
+    ReportButton.tsx          Report this listing
   lib/
     supabase/                 client.ts (browser), server.ts (server, user's session), admin.ts (secret key)
     rentcast/                 client.ts (API), mapListing.ts, sync.ts (upsert), refresh.ts (on-demand)
@@ -106,6 +112,7 @@ src/
     broadcast.ts              Server: send "area changed" to open maps
     photos.ts                 Storage path -> public URL
     messages.ts               Message type + limits shared by server and client
+    contact.ts                Strict email/phone checks, safe mailto/Gmail links
     format.ts                 Display helpers ($5.2k, 0.8 mi, 1h 12m)
   proxy.ts                    Runs on every request: refreshes the login session cookie
 scripts/sync-rentcast.ts      Manual RentCast sync (npm run sync)

@@ -121,6 +121,26 @@ Pages: `/messages` (inbox), `/messages/[id]` (chat). Actions in `src/app/message
 
 Broadcast vs postgres_changes: listing refreshes use **broadcast** (one message for hundreds of rows, public data). Messages use **postgres_changes** because each row is private and RLS must decide who receives it.
 
+## Contacting a listing (one Contact section for every listing)
+
+Every listing page has a `#contact` section; map popups have a **Contact** / **Message** button that jumps to it. What it shows:
+
+| Listing | Contact method |
+|---|---|
+| Sublet (poster is a user) | In-app chat (messaging above) |
+| Agent with a valid email | `EmailComposer`: write the email in the app (pre-filled template), then **Open in email app** (`mailto:`), **Open in Gmail**, or **Copy**. Sent from the user's own email; we never see or store it. |
+| Agent with a valid phone | Call (`tel:`) / Text (`sms:`) |
+| No contact details (~87% of RentCast listings) | Contact on Zillow (link to the address page) |
+
+**Protections (`src/lib/contact.ts`, `EmailComposer`, `SafetyTips`, `ReportButton`):**
+1. **Outside data is checked before it becomes a link.** `safeEmail()` accepts one plain address only (no `?`, `&`, `,`, `;`, spaces), so data like `agent@x.com?bcc=evil@e.com` can't silently copy a stranger. `safePhone()` accepts only US numbers. Subject and body are `encodeURIComponent`-encoded (CRLF line breaks), so typed text can't add recipients either. Failing values just don't get a button.
+2. **Disclosure:** "This opens your own email app. The agent will see your email address." Calling/texting notes the same for phone numbers. Nothing personal is auto-inserted except the user's first name in the sign-off.
+3. **Scam checklist** shown before any contact; email requires ticking "I've read the safety tips".
+4. **Report this listing** (login required, one per user per listing, reasons + details). Three different reporters hide it automatically via `listings.hidden`.
+5. Popups no longer show raw emails/phones, so every contact path goes through 1 to 3.
+
+Planned upgrade: an **email relay** (send from our domain, replies come back into the in-app inbox, user's address hidden). Needs a domain + email service; the composer UI stays the same.
+
 ## Security model (summary)
 
 - RLS on every table plus explicit GRANTs (two layers). See DATABASE.md.

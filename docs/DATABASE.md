@@ -36,6 +36,7 @@ Created automatically by the `on_auth_user_created` trigger (`handle_new_user()`
 | `listed_date`, `last_synced_at` | `last_synced_at` = last time RentCast confirmed it |
 | `walk_score`, `transit_score`, `nearest_stop_meters` | Reserved, not filled yet |
 | `status` | `'active'`, `'rented'`, `'removed'`. Only active rows are public. |
+| `hidden` | Set by the report trigger after 3 different reports. Separate from `status` so a RentCast refresh (which sets `status = 'active'`) can't un-hide a reported scam. Public read policy: `status = 'active' and not hidden`. |
 
 A check constraint requires `owner_id` for user rows and `external_id` for RentCast rows.
 
@@ -61,6 +62,9 @@ A conversation is one renter + one owner about one listing (`unique (listing_id,
 
 ### `conversation_reads`
 `(conversation_id, user_id)` → `last_read_at`. "I've read up to here." A separate table so you can only move your own marker. RLS: own rows only, and only in conversations you're in.
+
+### `listing_reports`
+`listing_id`, `reporter_id`, `reason` (`scam`, `wrong_info`, `unavailable`, `offensive`, `other`), `details` (max 1000), one per user per listing. RLS: file as yourself, see only your own (nobody can see who else reported). Trigger `on_listing_reported` → `hide_heavily_reported_listing()` (security definer) sets `listings.hidden = true` at 3 reports. Un-hide manually after review: `update listings set hidden = false where id = '...'`.
 
 ### `rentcast_areas`: which areas we fetched and when
 Primary key `(center_lat, center_lng, radius_m)`, plus `last_fetched_at`, `listing_count`, `complete` (false = more listings exist than we downloaded), `refresh_started_at` (a refresh is in progress). RLS on with no policies: server only.
@@ -115,6 +119,7 @@ The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
 | `20261225030000_search_listings.sql` | `search_listings()` |
 | `20261225040000_commute_no_route.sql` | nullable minutes/meters + both-or-neither check |
 | `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
+| `20261226020000_listing_reports.sql` | `listings.hidden`; public read policy changed to `active and not hidden`; `listing_reports`; auto-hide trigger |
 | `20261226010000_messaging.sql` | `conversations.last_message_at` + trigger; `conversation_reads`; `unread_conversation_count()`; `messages` added to Realtime |
 | `20261226000000_sublets.sql` | `listings.description`; `listing-photos` bucket + storage policies; `search_listings` recreated with sublet columns, cover photo, `p_sublets_only` |
 
@@ -131,6 +136,11 @@ select *, now() - last_fetched_at as age from public.rentcast_areas order by las
 
 -- Active listings per city
 select city, state, count(*) from public.listings where status = 'active' group by 1, 2 order by 3 desc;
+
+-- Reported listings, most reports first
+select l.address, l.hidden, count(*) as reports, array_agg(r.reason) as reasons
+from public.listing_reports r join public.listings l on l.id = r.listing_id
+group by l.id order by reports desc;
 
 -- Commute cache size by mode
 select mode, count(*), count(*) filter (where minutes is null) as no_route from public.commute_cache group by 1;

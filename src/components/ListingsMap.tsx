@@ -323,18 +323,16 @@ function buildPopup(l: MapListing): HTMLElement {
     root.append(el("div", "text-green-700 font-medium", `↓ $${drop.toLocaleString()} below earlier asking price`));
   }
 
-  const contact = el("div", "pt-1 space-y-0.5");
-  if (l.contact_name) contact.append(el("div", "text-gray-700", l.contact_name));
-  if (l.contact_phone) contact.append(link(`tel:${l.contact_phone}`, `📞 ${l.contact_phone}`));
-  if (l.contact_email) contact.append(link(`mailto:${l.contact_email}`, `✉️ ${l.contact_email}`));
-  if (l.contact_website && isHttpUrl(l.contact_website)) {
-    contact.append(link(l.contact_website, "🌐 Website", true));
-  }
-  if (contact.childElementCount > 0) root.append(contact);
+  // No raw emails/phones here: contacting goes through the listing page, which adds
+  // the safety tips, the privacy notice, and strict checks on outside data.
+  if (l.contact_name) root.append(el("div", "pt-1 text-gray-700", `Listed by ${l.contact_name}`));
 
   const buttons = el("div", "flex gap-2 mt-2");
+  const contactLink = link(`/listings/${encodeURIComponent(l.id)}#contact`, l.source === "user" ? "Message" : "Contact");
+  contactLink.className = "inline-block rounded bg-blue-600 px-3 py-1.5 text-white no-underline";
+  buttons.append(contactLink);
   const detailsLink = link(`/listings/${encodeURIComponent(l.id)}`, "Details →");
-  detailsLink.className = "inline-block rounded bg-black px-3 py-1.5 text-white no-underline";
+  detailsLink.className = "inline-block rounded border border-gray-400 px-3 py-1.5 text-black no-underline";
   buttons.append(detailsLink);
   if (l.source !== "user") {
     // RentCast gives no listing URL, so deep-link to Zillow's page for this exact
@@ -364,14 +362,4 @@ function link(href: string, text: string, newTab = false) {
     a.rel = "noopener noreferrer";
   }
   return a;
-}
-
-// Blocks "javascript:..." links hidden in data.
-function isHttpUrl(value: string) {
-  try {
-    const { protocol } = new URL(value);
-    return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
 }

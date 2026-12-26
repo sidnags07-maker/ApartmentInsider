@@ -86,7 +86,9 @@ export default function SearchResults({
                   <CommuteLine commute={l.commute} primaryMode={primaryMode} />
                   <div className="mt-1 flex gap-2 text-xs">
                     {drop > 0 && <span className="text-green-600">↓ ${drop.toLocaleString()}</span>}
-                    {hasContact && <span className="text-gray-500">📞 Direct contact</span>}
+                    {l.source === "user"
+                      ? <span className="text-gray-500">💬 Message in app</span>
+                      : hasContact && <span className="text-gray-500">{l.contact_email ? "✉️ Email agent" : "📞 Call agent"}</span>}
                   </div>
                 </button>
                 {/* Outside the <button>: a link inside a button is invalid HTML. */}

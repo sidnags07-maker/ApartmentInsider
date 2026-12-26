@@ -6,6 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 import SiteHeader from "@/components/SiteHeader";
 import OwnerControls from "@/components/OwnerControls";
 import MessageButton from "@/components/MessageButton";
+import EmailComposer from "@/components/EmailComposer";
+import ReportButton from "@/components/ReportButton";
+import SafetyTips from "@/components/SafetyTips";
+import { prettyPhone, safeEmail, safePhone } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { bedsLabel, priceDrop } from "@/lib/format";
 
@@ -31,6 +35,16 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     .eq("id", id)
     .maybeSingle();
   if (!l) notFound();
+
+  // Contact details come from outside data: only use them if they pass strict checks.
+  const email = safeEmail(l.contact_email);
+  const phone = safePhone(l.contact_phone);
+  const [{ data: profile }, { data: myReport }] = userId
+    ? await Promise.all([
+        supabase.from("profiles").select("name").eq("id", userId).single(),
+        supabase.from("listing_reports").select("id").eq("listing_id", id).eq("reporter_id", userId).maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
 
   const photos = [...(l.listing_photos ?? [])].sort((a, b) => a.position - b.position);
   const isOwner = userId !== null && l.owner_id === userId;
@@ -97,28 +111,54 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             <h2 className="mb-2 font-semibold">You posted this</h2>
             <OwnerControls id={l.id} status={l.status} />
           </div>
-        ) : isSublet ? (
-          <div className="rounded-md border border-gray-200 p-4 text-sm dark:border-gray-800">
-            {userId ? (
-              <div className="space-y-2">
-                <MessageButton listingId={l.id} />
-                <p className="text-xs text-gray-500">Chat inside ApartmentInsider: your email and phone stay private.</p>
-              </div>
-            ) : (
-              <><Link href="/login" className="text-blue-600 hover:underline">Log in</Link> to message the poster.</>
-            )}
-          </div>
         ) : (
-          <div className="space-y-1 rounded-md border border-gray-200 p-4 text-sm dark:border-gray-800">
-            <h2 className="mb-1 font-semibold">Contact</h2>
-            {l.contact_name && <p>{l.contact_name}</p>}
-            {l.contact_phone && <p><a className="text-blue-600 hover:underline" href={`tel:${l.contact_phone}`}>📞 {l.contact_phone}</a></p>}
-            {l.contact_email && <p><a className="text-blue-600 hover:underline" href={`mailto:${l.contact_email}`}>✉️ {l.contact_email}</a></p>}
-            <a className="mt-2 inline-block rounded bg-black px-3 py-1.5 text-white dark:bg-white dark:text-black"
-              href={`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`} target="_blank" rel="noopener noreferrer">
-              View on Zillow →
-            </a>
-          </div>
+          <section id="contact" className="scroll-mt-4 space-y-3 rounded-md border border-gray-200 p-4 text-sm dark:border-gray-800">
+            <h2 className="text-lg font-semibold">Contact</h2>
+
+            {isSublet ? (
+              // Sublet poster is a user: chat in the app.
+              userId ? (
+                <div className="space-y-2">
+                  <MessageButton listingId={l.id} />
+                  <p className="text-xs text-gray-500">Chat inside ApartmentInsider: your email and phone stay private.</p>
+                  <SafetyTips compact />
+                </div>
+              ) : (
+                <p><Link href="/login" className="text-blue-600 hover:underline">Log in</Link> to message the poster.</p>
+              )
+            ) : (
+              <>
+                {email && (
+                  <EmailComposer to={email} agentName={l.contact_name} address={l.address}
+                    price={l.price_monthly} senderName={profile?.name ?? null} />
+                )}
+                {phone && (
+                  <div className="space-y-1">
+                    {!email && <SafetyTips compact />}
+                    <p>{l.contact_name ?? "Listing agent"}: {prettyPhone(phone)}</p>
+                    <div className="flex gap-2">
+                      <a href={`tel:${phone}`} className="rounded-md border border-gray-300 px-3 py-1.5 dark:border-gray-700">📞 Call</a>
+                      <a href={`sms:${phone}`} className="rounded-md border border-gray-300 px-3 py-1.5 dark:border-gray-700">💬 Text</a>
+                    </div>
+                    <p className="text-xs text-gray-500">Calling or texting shows the agent your phone number.</p>
+                  </div>
+                )}
+                {!email && !phone && (
+                  <p className="text-gray-600 dark:text-gray-400">
+                    The listing agent didn&apos;t share direct contact details. You can reach them through Zillow.
+                  </p>
+                )}
+                <a className="inline-block rounded-md border border-gray-300 px-3 py-1.5 dark:border-gray-700"
+                  href={`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`} target="_blank" rel="noopener noreferrer">
+                  Contact on Zillow ↗
+                </a>
+              </>
+            )}
+
+            <div className="border-t border-gray-200 pt-3 dark:border-gray-800">
+              <ReportButton listingId={l.id} alreadyReported={Boolean(myReport)} loggedIn={Boolean(userId)} />
+            </div>
+          </section>
         )}
       </main>
     </div>
