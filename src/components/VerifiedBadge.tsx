@@ -1,9 +1,12 @@
-// "🎓 Verified student" pill. Only shown when the user proved they own a .edu email.
+// "Verified student" label. Only shown when the user proved they own a .edu email.
+import { CheckIcon } from "./Icons";
+
 export default function VerifiedBadge({ school }: { school?: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-brand-ink"
       title={school ? `Verified with a ${school} email` : "Verified with a school email"}>
-      🎓 Verified student{school ? ` · ${school}` : ""}
+      <CheckIcon className="h-3.5 w-3.5" />
+      Verified student{school ? ` · ${school}` : ""}
     </span>
   );
 }

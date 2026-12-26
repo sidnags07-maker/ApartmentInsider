@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { MAX_PHOTOS, PHOTO_BUCKET } from "@/lib/photos";
 import { createSublet } from "@/app/sublets/actions";
 import AddressInput, { type Place } from "./AddressInput";
-import { CameraIcon } from "./Icons";
+import { CameraIcon, CloseIcon } from "./Icons";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIDE = 1600; // px: plenty for a listing photo, about 300 KB as JPEG
@@ -186,13 +186,13 @@ export default function SubletForm({ userId }: { userId: string }) {
                 {/* eslint-disable-next-line @next/next/no-img-element -- local blob: preview */}
                 <img src={src} alt={`Photo ${i + 1}`} className="aspect-square w-full rounded-lg object-cover" />
                 <button type="button" onClick={() => removePhoto(i)} aria-label={`Remove photo ${i + 1}`}
-                  className="absolute top-1 right-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-xs text-white">✕</button>
+                  className="absolute top-1 right-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-xs text-white"><CloseIcon className="h-3.5 w-3.5" /></button>
                 {i === 0 && <span className="badge absolute bottom-1 left-1 bg-black/70 text-white">Cover</span>}
               </div>
             ))}
           </div>
         )}
-        <p className="hint">🔒 Photos are resized and their location data is removed before upload.</p>
+        <p className="hint">Photos are resized and their location data is removed before upload.</p>
       </section>
 
       <label className="flex items-start gap-2 text-sm">
@@ -200,7 +200,7 @@ export default function SubletForm({ userId }: { userId: string }) {
         <span>I&apos;m allowed to sublet this place (my lease or landlord permits it).</span>
       </label>
 
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">{error}</p>}
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <button disabled={status !== null} className="btn btn-primary btn-lg w-full sm:w-auto">
         {status ?? "Post sublet"}
       </button>

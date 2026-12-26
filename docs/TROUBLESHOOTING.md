@@ -2,6 +2,18 @@
 
 Every problem we actually hit while building, with the cause and the fix.
 
+## Listing shows the Mapbox 3D view instead of Google's photorealistic one
+Browser console says `Google 3D unavailable, using Mapbox` or Google logs a key error:
+- `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` missing: add it and **restart** `npm run dev` (NEXT_PUBLIC_ values are baked in at start).
+- `RefererNotAllowedMapError`: add your site (`http://localhost:3000/*`, later the real domain) under the key's *Website* restrictions.
+- `ApiNotActivatedMapError` / `ApiTargetBlockedMapError`: enable **Maps JavaScript API** and allow it in the key's API restrictions.
+- Monthly cap reached: `select * from api_usage where provider='google3d'`.
+
+## Listing 3D view is blank or gray (Mapbox fallback)
+- Check `NEXT_PUBLIC_MAPBOX_TOKEN` (the search map would be broken too).
+- Needs WebGL; very old browsers or disabled hardware acceleration show a blank box.
+- No green building, only a pin: Mapbox has no building outline there (common outside big cities). Expected.
+
 ## Header says "Account" with a "?" avatar
 That account has no name (older email sign-ups weren't asked for one). Set it in **Account → Name**. New email sign-ups are asked for a name.
 

@@ -31,7 +31,6 @@ export function minutesLabel(min: number) {
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)}h ${min % 60}m`;
 }
 
-export const MODE_ICON = { drive: "🚗", transit: "🚇", walk: "🚶", bike: "🚲" } as const;
 export const MODE_NAME = { drive: "drive", transit: "transit", walk: "walk", bike: "bike" } as const;
 
 // Walking more than an hour isn't a real option, so don't clutter the card with it.

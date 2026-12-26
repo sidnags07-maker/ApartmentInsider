@@ -145,9 +145,11 @@ Planned upgrade: an **email relay** (send from our domain, replies come back int
 
 The look ("direction E") came from a design canvas comparing photo-first, commute-first and compare-first layouts: warm, photo-friendly cards with the filters and detail needed to compare places.
 
-All colors are **tokens** in `src/app/globals.css`: `--background`, `--foreground` (navy #14213d), `--surface`, `--card`, `--border`, `--muted`, `--brand` (evergreen #0b6e4f), `--brand-soft`, `--brand-ink`, `--warn`, `--on-brand` (text on a green button: white in light mode, dark in dark mode, so it passes contrast in both). Tailwind exposes them as `bg-surface`, `text-muted`, `bg-brand`, `text-on-brand`, etc. The map can't read CSS variables, so `ListingsMap.tsx` repeats `BRAND` and `INK`.
+All colors are **tokens** in `src/app/globals.css`: `--background`, `--foreground` (navy #14213d), `--surface`, `--card`, `--border`, `--muted`, `--brand` (evergreen #0b6e4f), `--brand-soft`, `--brand-ink`, `--warn`, `--on-brand` (text on a green button). Tailwind exposes them as `bg-surface`, `text-muted`, `bg-brand`, `text-on-brand`, etc. The map can't read CSS variables, so `ListingsMap.tsx` repeats `BRAND` and `INK`.
 
-- **Dark mode follows the device**; `<html data-theme="light|dark">` overrides it (testing; a future toggle).
+- **Always light.** The page stays white even when the device is in dark mode (photos and maps read best on white); `color-scheme: light` keeps form controls light too.
+- **No emoji in the UI.** Icons are small SVG line icons in `Icons.tsx`; ratings use SVG stars (`Stars.tsx`).
+- **Reviews** read like a comment thread: a plain "Lived here? Write a review" box on top that opens up (stars, move-in/out, Post) once you start typing; new reviews appear first, yours on top.
 - **Fonts:** Plus Jakarta Sans (body) and Bricolage Grotesque (display: logo, headlines, prices; class `display`). Loaded with `next/font` in `layout.tsx`.
 - **Logo:** lowercase "apartment**insider**" (one smooth shape, the bold half carries the meaning) next to a house inside a dashed **commute ring**, the same ring the map draws around your office. `Logo.tsx`, favicon `src/app/icon.svg`.
 - **Shared classes:** `btn` + `btn-primary | btn-secondary | btn-ghost | btn-danger`, `btn-sm | btn-lg`, `input`, `label`, `hint`, `card`, `link`, `badge`, `badge-sublet`, `chip`, `display`, `map-thumb`.
@@ -159,6 +161,22 @@ All colors are **tokens** in `src/app/globals.css`: `--background`, `--foregroun
   - **Fits your internship** (`src/lib/fit.ts`): with `from`/`to` dates in the URL, sublets get a bar (outline = internship, fill = availability) and a note: covers your whole stay / misses your first N weeks / ends N weeks early / not free. Agent listings never state lease length, so they get one tip above the list instead of a bar each.
 - **Landing page** for logged-out visitors: headline over faint commute rings, big search, three features, "post your place" band.
 - **Listing page:** photo mosaic or Mapbox Static map, sticky contact card.
+
+## Listing intro: 3D view of the block
+
+RentCast listings have no photos. Licensed photo sources (MLS feeds via Bridge Interactive, ATTOM, CoreLogic) need business approval or enterprise contracts, and copying photos from listing sites (scraping, Open Graph images, link-preview services like Microlink) would infringe copyright and their terms. Tried and dropped: Google Street View (looked bad) and Google Aerial View videos (US-only, one building at a time, billed per view).
+
+**Primary: Google Photorealistic 3D Maps** (`Google3D.tsx`): photo-textured 3D buildings, slowly circling the listing (`flyCameraAround`), with a 3D marker.
+- Loaded in the browser by `src/lib/googleMaps.ts` with a **separate browser key** (`NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY`), restricted to our website + Maps JavaScript API only. The server key (Routes) never reaches the browser.
+- Billed per **map load** (Immersive Maps SKU); dragging/zooming afterwards is free. The listing page (server) counts each render with `claim_api_request('google3d', GOOGLE_3D_MONTHLY_LIMIT)` (default 1000/month); over the cap the page renders Mapbox instead. Also set a daily quota on Maps JavaScript API in Google Cloud.
+- Same behavior rules: orbit stops on first touch/click/wheel, none with "reduce motion", paused off screen.
+- Google's terms: no Mapbox map on the same screen, so Mapbox appears only instead of it.
+
+**Fallback: Mapbox 3D** (`Building3D.tsx`), used when there's no browser key, the cap is reached, or Google fails (script blocked, key refused via `gm_authFailure`):
+- Standard style, realistic config (`REALISTIC`: facades/windows where Mapbox has data, stone buildings, natural parks/water), listing building highlighted evergreen (`buildings` featureset + `setFeatureState({select:true})`), navy pin kept visible (`occludedOpacity: 1`).
+- Orbit via `requestAnimationFrame` + `setBearing`; scroll zoom off, two-finger gestures on phones. Live satellite ground was tried but Mapbox returned 429 for raster satellite tiles on this account.
+
+Search cards without photos use small unlabeled **satellite thumbnails** (`satelliteUrl` in `src/lib/staticMap.ts`); their Mapbox credit is a line under the list.
 
 ## Reviews and student verification (step 7)
 

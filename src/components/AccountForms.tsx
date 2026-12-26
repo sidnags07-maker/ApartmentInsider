@@ -21,7 +21,7 @@ export function ProfileForm({ name, hasCar }: { name: string; hasCar: boolean })
         <input value={n} onChange={(e) => setN(e.target.value)} maxLength={80} className={input} /></label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={car} onChange={(e) => setCar(e.target.checked)} />
-        🚗 I have a car (search ranks by drive time by default)
+        I have a car (search ranks by drive time by default)
       </label>
       <div className="flex items-center gap-3">
         <button disabled={pending} className={button}>Save</button>
@@ -71,7 +71,7 @@ export function EduVerifyForm() {
       )}
       {msg && <p className={`text-sm ${msg.error ? "text-red-500" : "text-green-600"}`}>{msg.text}</p>}
       <p className="text-xs text-muted">
-        Your school email stays private. Others only see the badge and your school&apos;s domain (e.g. iu.edu).
+        Your school email stays private. Others only see the Verified label and your school&apos;s domain (e.g. iu.edu).
       </p>
     </div>
   );

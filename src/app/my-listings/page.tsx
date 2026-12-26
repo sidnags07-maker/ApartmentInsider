@@ -52,7 +52,7 @@ export default async function MyListingsPage() {
                     <Link href={`/listings/${l.id}`} className="font-semibold hover:underline">
                       ${l.price_monthly.toLocaleString()}/mo · {bedsLabel(l.bedrooms)}
                     </Link>
-                    <span className={`badge ${l.status === "active" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-surface text-muted ring-1 ring-border"}`}>
+                    <span className={`badge ${l.status === "active" ? "bg-emerald-100 text-emerald-800" : "bg-surface text-muted ring-1 ring-border"}`}>
                       {l.status === "active" ? "Live" : "Rented"}
                     </span>
                   </div>

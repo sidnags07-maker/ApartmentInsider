@@ -24,3 +24,8 @@ export const WalkIcon = (p: P) => <Icon {...p} d="M13 3.5a1.5 1.5 0 1 0 0 3 1.5 
 export const SlidersIcon = (p: P) => <Icon {...p} d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4" />;
 export const CloseIcon = (p: P) => <Icon {...p} d="M6 6l12 12M18 6 6 18" />;
 export const StarIcon = (p: P) => <Icon {...p} d="M12 17l-5 3 1.5-5.5L4 10.5l5.7-.3L12 5l2.3 5.2 5.7.3-4.5 4 1.5 5.5z" />;
+export const CheckIcon = (p: P) => <Icon {...p} d="m5 12.5 4.5 4.5L19 7.5" />;
+export const PhoneIcon = (p: P) => <Icon {...p} d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z" />;
+export const FlagIcon = (p: P) => <Icon {...p} d="M5 21V4M5 4h11l-2 4 2 4H5" />;
+export const LockIcon = (p: P) => <Icon {...p} d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />;
+export const ShieldIcon = (p: P) => <Icon {...p} d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z" />;

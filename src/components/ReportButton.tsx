@@ -27,7 +27,7 @@ export default function ReportButton({ listingId, alreadyReported, loggedIn }: {
   if (!open) {
     return (
       <button onClick={() => setOpen(true)} className="text-xs text-muted underline hover:text-red-600">
-        ⚑ Report this listing
+        Report this listing
       </button>
     );
   }

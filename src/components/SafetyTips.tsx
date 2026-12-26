@@ -10,8 +10,8 @@ export const SAFETY_TIPS = [
 
 export default function SafetyTips({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
-      <p className="mb-1 font-semibold">🛡️ Stay safe</p>
+    <div className="rounded-xl bg-surface p-4 text-xs text-muted">
+      <p className="mb-1.5 text-sm font-semibold text-foreground">Avoid rental scams</p>
       <ul className={`list-disc space-y-0.5 pl-4 ${compact ? "" : "text-[13px]"}`}>
         {SAFETY_TIPS.map((t) => <li key={t}>{t}</li>)}
       </ul>

@@ -26,6 +26,8 @@ cp .env.example .env.local
 | `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret key (`sb_secret_...`) | **Yes.** Skips all security rules. Server only. |
 | `RENTCAST_API_KEY` | RentCast dashboard → API → API Keys | **Yes** |
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | Mapbox → Account → Tokens → Default public token (`pk.`) | No (public tokens are made for browsers) |
+| `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | Google Cloud → Credentials → **a second API key** for the photorealistic 3D listing view. Restrict it: *Application restrictions* = Websites → `http://localhost:3000/*` (add the real domain at deploy); *API restrictions* = **Maps JavaScript API** only. Optional: without it listings use the Mapbox 3D view. | No (browser key, locked to your site) |
+| `GOOGLE_3D_MONTHLY_LIMIT` | Optional. Max Google 3D map loads per month (default 1000); after that, Mapbox 3D. | No |
 | `GOOGLE_MAPS_API_KEY` | Google Cloud → Credentials (see section 6) | **Yes** |
 | `RESEND_API_KEY`, `MAIL_FROM` | Optional. Real email sending (verification codes). Needs a domain verified in Resend. Without them, development writes emails to `.data/dev-mail.log`. | **Key: yes** |
 | `RENTCAST_MONTHLY_LIMIT` | Optional. How many RentCast requests the app may spend per month (default 40) | No |

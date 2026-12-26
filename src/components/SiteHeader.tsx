@@ -17,13 +17,14 @@ export default async function SiteHeader({ children }: { children?: React.ReactN
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 md:px-8 lg:flex-nowrap">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3 px-4 sm:gap-x-6 py-3 md:px-8 lg:flex-nowrap">
         <Link href="/" aria-label="ApartmentInsider home" className="order-1 shrink-0">
-          <Logo compact={Boolean(children)} />
+          {/* Phones: icon only when the row is busy (search pill or logged-in icons). */}
+          <Logo compact={Boolean(children) || Boolean(userId)} />
         </Link>
         {/* Search pill: centered on wide screens, its own row on phones/tablets. */}
         {children && <div className="order-3 w-full lg:order-2 lg:max-w-3xl lg:flex-1">{children}</div>}
-        <nav className="order-2 flex items-center gap-1 text-sm font-semibold lg:order-3">
+        <nav className="order-2 flex items-center gap-0.5 text-sm sm:gap-1 font-semibold lg:order-3">
           {userId ? (
             <>
               <Link href="/sublets/new" className="btn btn-ghost btn-sm hidden sm:inline-flex">Post your place</Link>

@@ -57,7 +57,7 @@ export default function EmailComposer({ to, agentName, address, price, senderNam
       </label>
 
       <p className="text-xs text-muted">
-        ✉️ This opens your own email app. <strong>The agent will see your email address</strong> and reply to it directly.
+        This opens your own email app. <strong>The agent will see your email address</strong> and reply to it directly.
         ApartmentInsider doesn&apos;t see or store this message.
       </p>
 
@@ -72,7 +72,7 @@ export default function EmailComposer({ to, agentName, address, price, senderNam
         </a>
         <button type="button" onClick={copyAll} disabled={!ready}
           className="btn btn-secondary">
-          {copied ? "Copied ✓" : "Copy"}
+          {copied ? "Copied" : "Copy"}
         </button>
       </div>
     </div>

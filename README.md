@@ -21,7 +21,7 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **Reviews from past renters**, shared by every unit in the same building (PostGIS, 15 m), star ratings on search cards
 - **🎓 Verified student badge**: verify a .edu email with a 6-digit code (hashed, rate-limited, one email per account); shown on reviews, sublets and chats
 - **Account page**: name, "I have a car" default, verification
-- **Polished, responsive UI**: landing page, evergreen + navy design system, light/dark mode that follows your device, filter sidebar with live counts, phone layout with a list/map toggle
+- **Polished, responsive UI**: landing page, evergreen + navy design system (always light), filter sidebar with live counts, phone layout with a list/map toggle
 - **"Fits your internship"**: enter your dates and each sublet shows whether it covers your whole stay
 - **Accounts**: email/password and Google sign-in (Supabase Auth)
 - **Shareable searches**: the whole search lives in the URL

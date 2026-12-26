@@ -36,7 +36,7 @@ export default async function AccountPage() {
           ) : (
             <>
               <p className="text-sm text-muted">
-                Verify a <strong>.edu</strong> email to get a 🎓 Verified student badge on your sublets, messages and reviews.
+                Verify a <strong>.edu</strong> email to get a Verified student label on your sublets, messages and reviews.
                 It helps others trust you and keeps scammers out.
               </p>
               <EduVerifyForm />

@@ -7,6 +7,7 @@
 // The sidebar filters narrow what's ALREADY loaded, instantly and without new API calls,
 // so their counts are exact. Searches that need the server (office, budget, distance,
 // drive vs transit) go through the URL.
+import { Star } from "./Stars";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import { internshipFit } from "@/lib/fit";
 import type { Mode } from "@/lib/commute/types";
 import type { Area } from "@/lib/live";
 import { photoUrl } from "@/lib/photos";
+import { satelliteUrl } from "@/lib/staticMap";
 import { CarIcon, CloseIcon, ListIcon, MapIcon, SlidersIcon, TrainIcon, WalkIcon } from "./Icons";
 
 type Props = {
@@ -158,12 +160,15 @@ export default function SearchResults({
         )}
         {listings.length === 0 && <p className="py-6 text-sm text-muted">Try a bigger distance or budget.</p>}
 
-        <ul className="divide-y divide-border pb-24 md:pb-6">
+        <ul className="divide-y divide-border">
           {shown.map((l) => (
             <ListingCard key={l.id} l={l} primaryMode={primaryMode} internship={internship}
               selected={selectedId === l.id} onHover={setHoveredId} />
           ))}
         </ul>
+        {shown.length > 0 && (
+          <p className="pt-3 pb-24 text-[11px] text-muted md:pb-6">Satellite imagery © Mapbox © OpenStreetMap © Maxar</p>
+        )}
       </section>
 
       <div className="absolute inset-0 md:relative md:flex-1 md:py-6 xl:w-[420px] xl:flex-none">
@@ -300,9 +305,12 @@ function ListingCard({ l, primaryMode, internship, selected, onHover }: {
           {l.cover_photo ? (
             <Image src={photoUrl(l.cover_photo)} alt="" fill sizes="208px" className="object-cover" />
           ) : (
-            <div className="map-thumb absolute inset-0">
-              <span className="absolute top-1/2 left-1/2 h-6 w-6 -translate-x-1/2 -translate-y-[70%] rotate-45 rounded-[50%_50%_0_50%] border-[3px] border-white bg-brand shadow-md" />
-              <span className="badge absolute bottom-2 left-2 bg-card text-muted">No photos yet</span>
+            <div className="absolute inset-0 bg-surface">
+              {/* Satellite picture of the block (credited under the list). */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- Mapbox already sizes the image */}
+              <img src={satelliteUrl(l.lng, l.lat, { width: 208, height: 160, zoom: 17.2, pin: false, attribution: false, labels: false })}
+                alt="" loading="lazy" className="h-full w-full object-cover" />
+              <span className="absolute top-1/2 left-1/2 h-5 w-5 -translate-x-1/2 -translate-y-[70%] rotate-45 rounded-[50%_50%_0_50%] border-[3px] border-white bg-brand shadow-md" />
             </div>
           )}
           {(sublet || drop > 0) && (
@@ -314,7 +322,7 @@ function ListingCard({ l, primaryMode, internship, selected, onHover }: {
           <div className="flex items-start justify-between gap-2">
             <p className="truncate font-bold">{bedsWord(l.bedrooms)} · {street}</p>
             {l.rating && (
-              <span className="shrink-0 text-sm">★ {l.rating.avg.toFixed(1)} <span className="text-muted">({l.rating.count})</span></span>
+              <span className="flex shrink-0 items-center gap-1 text-sm"><Star filled className="h-3.5 w-3.5" />{l.rating.avg.toFixed(1)} <span className="text-muted">({l.rating.count})</span></span>
             )}
           </div>
           {details && <p className="truncate text-sm text-muted">{details}</p>}

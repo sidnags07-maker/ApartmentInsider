@@ -90,10 +90,10 @@ function message(outcome: Outcome | null, needsRefresh: boolean, loggedIn: boole
       const parts = [];
       if (outcome.added) parts.push(`${outcome.added} new`);
       if (outcome.removed + outcome.expired) parts.push(`${outcome.removed + outcome.expired} no longer available`);
-      return `✓ Updated just now${parts.length ? `: ${parts.join(", ")}` : ", no changes"}`;
+      return `Updated just now${parts.length ? `: ${parts.join(", ")}` : ", no changes"}`;
     }
     case "live":
-      return "✓ Listings updated live";
+      return "Listings updated live";
     case "busy":
       return "⟳ Someone else is refreshing this area. It will update here automatically.";
     case "limit":

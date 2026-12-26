@@ -1,22 +1,10 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   Design system: every color comes from these tokens, so light/dark mode
-   and the brand color are changed in ONE place.
-   Dark mode follows the device. <html data-theme="light|dark"> overrides it
-   (handy for testing; a theme toggle could set it later).
+   Design system: every color comes from these tokens, so the brand color
+   is changed in ONE place. The site is always light (white page), even when
+   the device is in dark mode: listing photos and maps read best on white.
    ------------------------------------------------------------------ */
-@custom-variant dark {
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not([data-theme="light"]) *) {
-      @slot;
-    }
-  }
-  &:where([data-theme="dark"] *) {
-    @slot;
-  }
-}
-
 :root {
   --background: #ffffff;
   --foreground: #14213d;   /* navy ink */
@@ -31,39 +19,6 @@
   --warn: #9a5b00;         /* "ask about short-term" etc. */
   --on-brand: #ffffff;     /* text on a brand-colored button */
   color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --background: #0c111b;
-    --foreground: #e6e9ef;
-    --surface: #141a26;
-    --card: #10161f;
-    --border: #232b3a;
-    --muted: #97a1b3;
-    --brand: #2fa77a;
-    --brand-hover: #45c191;
-    --brand-soft: #0f2a21;
-    --brand-ink: #9fe3c4;
-    --warn: #f0b35a;
-    --on-brand: #0c111b;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --background: #0c111b;
-  --foreground: #e6e9ef;
-  --surface: #141a26;
-  --card: #10161f;
-  --border: #232b3a;
-  --muted: #97a1b3;
-  --brand: #2fa77a;
-  --brand-hover: #45c191;
-  --brand-soft: #0f2a21;
-  --brand-ink: #9fe3c4;
-  --warn: #f0b35a;
-  --on-brand: #0c111b;
-  color-scheme: dark;
 }
 
 @theme inline {
@@ -122,11 +77,4 @@ input[type="radio"] {
   .display { @apply font-display tracking-tight; }
 }
 
-/* Stand-in "map" behind listings without photos: a faint street grid. */
-.map-thumb {
-  background-color: color-mix(in srgb, var(--brand) 6%, var(--surface));
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--foreground) 9%, transparent) 2px, transparent 2px),
-    linear-gradient(90deg, color-mix(in srgb, var(--foreground) 9%, transparent) 2px, transparent 2px);
-  background-size: 34px 26px;
-}
+

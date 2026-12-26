@@ -2,7 +2,7 @@
 // Avatar button with a dropdown: My listings, Account, Log out.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDownIcon } from "./Icons";
+import { CheckIcon, ChevronDownIcon } from "./Icons";
 
 export default function UserMenu({ name, verified }: { name: string | null; verified: boolean }) {
   const [open, setOpen] = useState(false);
@@ -27,7 +27,7 @@ export default function UserMenu({ name, verified }: { name: string | null; veri
         className="flex items-center gap-1.5 rounded-full p-1 pr-2 hover:bg-surface">
         <span className="relative grid h-8 w-8 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
           {initial}
-          {verified && <span className="absolute -bottom-1 -right-1 text-[11px]" title="Verified student">🎓</span>}
+          {verified && <span className="absolute -right-0.5 -bottom-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-brand text-white ring-2 ring-background" title="Verified student"><CheckIcon className="h-2.5 w-2.5" /></span>}
         </span>
         <span className="hidden max-w-28 truncate md:inline">{first}</span>
         <ChevronDownIcon className="h-4 w-4 text-muted" />

@@ -57,6 +57,11 @@ npm run seed -- --reset           # delete the test user and everything they own
 - Testing messaging: open the sample sublet as yourself → Message the poster → send → run `--reply` and watch it arrive live; leave the chat open on `/messages` to see the unread badge.
 - Run `--reset` before deploying so test data doesn't appear to real users.
 
+## 3D listing view usage
+
+- **Google 3D** map loads are counted in `api_usage` under `google3d` (cap `GOOGLE_3D_MONTHLY_LIMIT`, default 1000/month): `select * from api_usage where provider='google3d';` Also set a daily quota for Maps JavaScript API in Google Cloud (APIs & Services → Maps JavaScript API → Quotas) and keep the budget alert.
+- **Mapbox** (fallback 3D view, search map, card thumbnails): map loads + Static Images requests, both with large free tiers; check account.mapbox.com.
+
 ## Email in development
 
 Verification codes go to `.data/dev-mail.log` (and a line in the `npm run dev` terminal) until real email is set up:

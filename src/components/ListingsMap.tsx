@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { bedsLabel, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_ICON, MODE_NAME, priceDrop, shortPrice } from "@/lib/format";
+import { bedsLabel, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_NAME, priceDrop, shortPrice } from "@/lib/format";
 import type { Commutes, Mode } from "@/lib/commute/types";
 import { photoUrl } from "@/lib/photos";
 
@@ -335,8 +335,8 @@ function buildPopup(l: MapListing): HTMLElement {
   for (const [mode, leg] of Object.entries(l.commute ?? {}) as [Mode, Commutes[Mode]][]) {
     if (leg === undefined) continue;
     const text = leg === null
-      ? `${MODE_ICON[mode]} No ${MODE_NAME[mode]} route`
-      : `${MODE_ICON[mode]} ${minutesLabel(leg.minutes)} by ${MODE_NAME[mode]}${mode === "transit" ? " (weekday 8:30am)" : ""}`;
+      ? `No ${MODE_NAME[mode]} route`
+      : `${minutesLabel(leg.minutes)} by ${MODE_NAME[mode]}${mode === "transit" ? " (weekday 8:30am)" : ""}`;
     if (mode === "walk" && leg && leg.minutes > MAX_WALK_MINUTES) continue;
     root.append(el("div", "text-gray-800", text));
   }

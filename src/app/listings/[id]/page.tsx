@@ -15,6 +15,9 @@ import { prettyPhone, safeEmail, safePhone } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
 import { bedsLabel, priceDrop } from "@/lib/format";
 import { staticMapUrl } from "@/lib/staticMap";
+import Building3D from "@/components/Building3D";
+import Google3D from "@/components/Google3D";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ArrowLeftIcon } from "@/components/Icons";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,6 +79,13 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   ].filter(Boolean);
 
   const mapUrl = l.lat != null && l.lng != null ? staticMapUrl(l.lng, l.lat) : null;
+  // No photos (most agent listings)? Intro = a live 3D view circling the building:
+  // Google Photorealistic 3D (billed per map load, capped per month), else Mapbox 3D.
+  const show3D = photos.length === 0 && l.lat != null && l.lng != null;
+  const useGoogle3D = show3D && Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY) &&
+    Boolean((await createAdminClient().rpc("claim_api_request", {
+      p_provider: "google3d", p_monthly_limit: Number(process.env.GOOGLE_3D_MONTHLY_LIMIT ?? 1000),
+    })).data);
   // Mosaic of 1, 2, 3 or 5 photos (layouts that fill a grid evenly); the rest go in a strip below.
   const mosaicSize = photos.length >= 5 ? 5 : photos.length >= 3 ? 3 : photos.length;
   const mosaic = photos.slice(0, mosaicSize);
@@ -91,7 +101,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         </Link>
 
         {l.status !== "active" && (
-          <p className="mb-4 rounded-lg bg-amber-100 px-4 py-2.5 text-sm text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+          <p className="mb-4 rounded-lg bg-amber-100 px-4 py-2.5 text-sm text-amber-900">
             {l.status === "rented" ? "Marked as rented: hidden from search." : "No longer available."}
           </p>
         )}
@@ -110,9 +120,13 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               </div>
             ))}
           </div>
-        ) : mapUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- Mapbox already sizes the image
-          <img src={mapUrl} alt={`Map of ${l.address}`} className="h-56 w-full rounded-2xl border border-border object-cover sm:h-80" />
+        ) : show3D && (
+          <figure className="relative">
+            {useGoogle3D
+              ? <Google3D lng={l.lng} lat={l.lat} label={`3D view of the block around ${l.address}. Drag to look around.`} />
+              : <Building3D lng={l.lng} lat={l.lat} label={`3D map of the block around ${l.address}. Drag to look around.`} />}
+            <figcaption className="badge pointer-events-none absolute top-3 left-3 bg-card/90 text-foreground shadow-sm">3D view of the block · no photos yet</figcaption>
+          </figure>
         )}
         {(extra.length > 0 || (mosaic.length > 1)) && (
           <div className="mt-2 flex gap-2 overflow-x-auto sm:hidden">
@@ -142,13 +156,14 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
                 </h1>
                 {isSublet && <span className="badge badge-sublet">Sublet</span>}
                 {drop > 0 && (
-                  <span className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  <span className="badge bg-emerald-100 text-emerald-800">
                     ↓ ${drop.toLocaleString()} below earlier price
                   </span>
                 )}
               </div>
               <p className="mt-2 text-lg">{facts.join(" · ")}</p>
               <p className="text-muted">{l.address}</p>
+
             </div>
 
             {(l.available_from || l.available_to || l.min_stay_months) && (
@@ -225,8 +240,8 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
                         {!email && <SafetyTips compact />}
                         <p><span className="font-medium">{l.contact_name ?? "Listing agent"}</span> · {prettyPhone(phone)}</p>
                         <div className="grid grid-cols-2 gap-2">
-                          <a href={`tel:${phone}`} className="btn btn-secondary">📞 Call</a>
-                          <a href={`sms:${phone}`} className="btn btn-secondary">💬 Text</a>
+                          <a href={`tel:${phone}`} className="btn btn-secondary">Call</a>
+                          <a href={`sms:${phone}`} className="btn btn-secondary">Text</a>
                         </div>
                         <p className="hint">Calling or texting shows the agent your phone number.</p>
                       </div>

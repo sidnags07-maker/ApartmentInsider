@@ -14,9 +14,9 @@ export function LogoMark({ className = "h-8 w-8", light = false }: { className?:
 // One smooth lowercase shape; the bold half carries the meaning.
 export default function Logo({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2">
-      <LogoMark light={light} />
-      <span className={`font-display text-[22px] leading-none tracking-[-0.045em] ${compact ? "hidden sm:inline" : ""}`}>
+    <span className="flex items-center gap-1.5 sm:gap-2">
+      <LogoMark light={light} className="h-7 w-7 sm:h-8 sm:w-8" />
+      <span className={`font-display text-[18px] sm:text-[22px] leading-none tracking-[-0.045em] ${compact ? "hidden sm:inline" : ""}`}>
         <span className="font-normal">apartment</span><span className="font-extrabold">insider</span>
       </span>
     </span>
