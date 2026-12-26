@@ -16,7 +16,7 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **Post a sublet**: address autocomplete, dates, furnished, up to 8 photos (resized and stripped of GPS data in the browser), shows up live on everyone's map
 - **Listing pages and "My listings"**: details, photo gallery, mark as rented, delete
 - **Messaging**: renters chat with sublet posters inside the app; messages arrive live, unread badge in the header, emails and phones stay private
-- **One Contact button on every listing**: in-app chat for sublets, an email composer for agent listings (sends from your own email app), Call/Text, or Zillow, with a scam-safety checklist and strict checks on outside contact data
+- **One Contact button on every listing**: in-app chat for sublets, an email composer for agent listings (sends from your own email app), Call/Text, or "Find this listing online" (web search for the exact address + unit), with a scam-safety checklist and strict checks on outside contact data
 - **Report a listing**: three reports from different users hide it automatically
 - **Reviews from past renters**, shared by every unit in the same building (PostGIS, 15 m), star ratings on search cards
 - **Verified student label**: verify a .edu email with a 6-digit code (hashed, rate-limited, one email per account); shown on reviews, sublets and chats
@@ -147,4 +147,4 @@ supabase/migrations/          Database schema, in order
 
 ## Data and terms
 
-Listing data comes from RentCast and stays in our database; saved raw API responses (`.data/`) are never committed. The "View on Zillow" button only links to Zillow's public page for the address; nothing is scraped.
+Listing data comes from RentCast and stays in our database; saved raw API responses (`.data/`) are never committed. The "Find this listing online" button only opens a web search for the address; nothing is scraped.

@@ -11,9 +11,9 @@ import ReportButton from "@/components/ReportButton";
 import SafetyTips from "@/components/SafetyTips";
 import Reviews from "@/components/Reviews";
 import VerifiedBadge from "@/components/VerifiedBadge";
-import { prettyPhone, safeEmail, safePhone } from "@/lib/contact";
+import { prettyPhone, safeEmail, safePhone, safeWebsite } from "@/lib/contact";
 import { photoUrl } from "@/lib/photos";
-import { bedsLabel, priceDrop } from "@/lib/format";
+import { bedsLabel, findListingUrl, priceDrop } from "@/lib/format";
 import { staticMapUrl } from "@/lib/staticMap";
 import Building3D from "@/components/Building3D";
 import Google3D from "@/components/Google3D";
@@ -55,6 +55,13 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   // Contact details come from outside data: only use them if they pass strict checks.
   const email = safeEmail(l.contact_email);
   const phone = safePhone(l.contact_phone);
+  // "Ron Ovadia · Nest Seekers" (agent and brokerage, when RentCast has them)
+  const listedBy = [l.contact_name, l.office_name].filter((v, i, a) => v && a.indexOf(v) === i).join(" · ") || null;
+  // The agent's own page if there is one, else the brokerage site. Neither is the
+  // listing itself, so the label says what it is.
+  const agentSite = safeWebsite(l.agent_website)
+    ? { url: safeWebsite(l.agent_website)!, label: "Agent's website" }
+    : safeWebsite(l.contact_website) ? { url: safeWebsite(l.contact_website)!, label: "Brokerage website" } : null;
   const [{ data: profile }, { data: myReport }, { data: poster }] = userId
     ? await Promise.all([
         supabase.from("profiles").select("name").eq("id", userId).single(),
@@ -246,15 +253,27 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
                         <p className="hint">Calling or texting shows the agent your phone number.</p>
                       </div>
                     )}
+                    {listedBy && <p className="text-muted">Listed by <span className="font-medium text-foreground">{listedBy}</span></p>}
                     {!email && !phone && (
                       <p className="text-muted">
-                        The listing agent didn&apos;t share direct contact details. You can reach them through Zillow.
+                        The listing agent didn&apos;t share direct contact details. Find the original listing online to contact them.
                       </p>
                     )}
                     <a className="btn btn-secondary w-full"
-                      href={`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`} target="_blank" rel="noopener noreferrer">
-                      Contact on Zillow ↗
+                      href={findListingUrl(l.address, l.mls_number)} target="_blank" rel="noopener noreferrer">
+                      Find this listing online ↗
                     </a>
+                    {agentSite && (
+                      <a className="btn btn-ghost w-full" href={agentSite.url} target="_blank" rel="noopener noreferrer nofollow">
+                        {agentSite.label} ↗
+                      </a>
+                    )}
+                    <p className="hint">
+                      {l.mls_number
+                        ? `Searches the web for this address and its MLS listing number (${l.mls_name ? `${l.mls_name} ` : ""}#${l.mls_number}).`
+                        : "Searches the web for this exact address and unit."}{" "}
+                      It may be on Realtor.com, StreetEasy, Zillow or the agent&apos;s site.
+                    </p>
                   </>
                 )}
 

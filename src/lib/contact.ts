@@ -21,6 +21,23 @@ export function safePhone(value: string | null | undefined): string | null {
   return null;
 }
 
+// A website from outside data -> a safe https link, or null. Accepts bare domains
+// ("urenyc.com"), rejects anything that isn't http(s) (javascript:, data:...) or has
+// a login part (https://user:pass@...).
+export function safeWebsite(value: string | null | undefined): string | null {
+  const v = value?.trim();
+  if (!v || v.length > 300) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname)) return null;
+    url.protocol = "https:"; // never send people to plain http
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function prettyPhone(e164: string) {
   const d = e164.slice(-10);
   return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;

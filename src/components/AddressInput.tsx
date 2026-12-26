@@ -64,9 +64,12 @@ type SbSuggestion = { mapbox_id: string; name: string; feature_type: string; ful
 const SEARCHBOX = "https://api.mapbox.com/search/searchbox/v1";
 const token = () => process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
 
-async function smartSuggest(q: string, session: string, signal?: AbortSignal): Promise<Suggestion[]> {
+// `correctedTo` is set when the typo backup changed the query (shown to the user).
+type SmartResult = { suggestions: Suggestion[]; correctedTo?: string };
+
+async function smartSuggest(q: string, session: string, signal?: AbortSignal): Promise<SmartResult> {
   const first = officeLike(await suggestRaw(q, session, "poi,address,street,neighborhood,place,postcode", "ip", signal));
-  if (first.some((s) => s.feature_type === "poi") || q.trim().split(/\s+/).length < 2) return first.slice(0, 6).map(toSuggestion);
+  if (first.some((s) => s.feature_type === "poi") || q.trim().split(/\s+/).length < 2) return { suggestions: first.slice(0, 6).map(toSuggestion) };
 
   // Typo backup: "salesforce indanapolis" finds no company because the city is
   // misspelled. Treat the last 1-2 words as the city, let the Geocoding API fix its
@@ -80,9 +83,14 @@ async function smartSuggest(q: string, session: string, signal?: AbortSignal): P
     const near = officeLike(await suggestRaw(company, session, "poi", `${city.lng},${city.lat}`, signal))
       // keep only results actually in that city ("Indianapolis, Indiana, ..." -> "Indianapolis")
       .filter((s) => (s.full_address ?? s.place_formatted ?? "").includes(city.city ?? city.label.split(",")[0]));
-    if (near.length) return [...near, ...first].slice(0, 6).map(toSuggestion);
+    const cityName = city.city ?? city.label.split(",")[0];
+    if (near.length) return {
+      suggestions: [...near, ...first].slice(0, 6).map(toSuggestion),
+      // Only mention it if the spelling actually changed ("indanapolis" -> "Indianapolis").
+      correctedTo: words.slice(-n).join(" ").toLowerCase() === cityName.toLowerCase() ? undefined : `${company} ${cityName}`,
+    };
   }
-  return first.slice(0, 6).map(toSuggestion);
+  return { suggestions: first.slice(0, 6).map(toSuggestion) };
 }
 
 // Places nobody works at: "Amazon Locker", "Salesforce Tower Parking Garage"...
@@ -152,6 +160,7 @@ export default function AddressInput({
   const [query, setQuery] = useState(initialText);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const session = useRef<string>("");
+  const [correctedTo, setCorrectedTo] = useState<string | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef<AbortController | null>(null);
@@ -164,7 +173,9 @@ export default function AddressInput({
       let results: Suggestion[];
       if (smart) {
         session.current ||= crypto.randomUUID();
-        results = await smartSuggest(value, session.current, controller.signal);
+        const r = await smartSuggest(value, session.current, controller.signal);
+        results = r.suggestions;
+        setCorrectedTo(r.correctedTo ?? null);
       } else {
         results = (await geocode(value, types, controller.signal))
           .map((p) => ({ id: p.id, title: p.label, subtitle: "", place: p }));
@@ -237,7 +248,13 @@ export default function AddressInput({
         aria-label={placeholder}
       />
       {suggestions.length > 0 && (
-        <ul className="card absolute z-50 mt-2 w-full min-w-72 sm:min-w-96 overflow-hidden text-left text-sm text-foreground shadow-lg">
+        <div className="card absolute z-50 mt-2 w-full min-w-72 sm:min-w-96 overflow-hidden text-left text-sm text-foreground shadow-lg">
+          {correctedTo && (
+            <p className="border-b border-border bg-surface px-3 py-2 text-xs text-muted">
+              Showing results for <span className="font-semibold text-foreground">{correctedTo}</span>
+            </p>
+          )}
+          <ul>
           {suggestions.map((s) => (
             <li key={s.id}>
               <button type="button" onClick={() => choose(s)} className="w-full px-3 py-2.5 text-left hover:bg-surface">
@@ -247,6 +264,7 @@ export default function AddressInput({
             </li>
           ))}
         </ul>
+        </div>
       )}
       {(lookupError ?? error) && <p className="mt-1 text-xs text-red-500">{lookupError ?? error}</p>}
     </div>

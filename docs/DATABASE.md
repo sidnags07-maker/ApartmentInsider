@@ -128,6 +128,7 @@ The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
 | `20261225040000_commute_no_route.sql` | nullable minutes/meters + both-or-neither check |
 | `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
 | `20261226030000_reviews_verification.sql` | `profiles.school_domain/edu_verified_at`; `edu_verifications`; `edu_verified_emails`; review checks + no self-review; `building_reviews`, `building_ratings` |
+| `20261227000000_listing_source_details.sql` | `listings.mls_number`, `mls_name`, `agent_website`, `office_name` (RentCast details for reaching the original listing) |
 | `20261226020000_listing_reports.sql` | `listings.hidden`; public read policy changed to `active and not hidden`; `listing_reports`; auto-hide trigger |
 | `20261226010000_messaging.sql` | `conversations.last_message_at` + trigger; `conversation_reads`; `unread_conversation_count()`; `messages` added to Realtime |
 | `20261226000000_sublets.sql` | `listings.description`; `listing-photos` bucket + storage policies; `search_listings` recreated with sublet columns, cover photo, `p_sublets_only` |

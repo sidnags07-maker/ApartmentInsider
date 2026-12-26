@@ -113,3 +113,6 @@ Probably correct: a search somewhere overlapping your area triggered a refresh (
 
 ## "Commute lookup failed (walk): Mapbox matrix 422 ... minimum number of matrix elements is 2"
 Happened when only **one** listing in an area still needed a commute time: 1 home x 1 office = 1 element, and Mapbox Matrix requires at least 2. Fix (`src/lib/commute/mapbox.ts`): with a single home, also request office -> office as a second destination and ignore it.
+
+## "Contact on Zillow" opened a different home
+RentCast listings often aren't on Zillow. Zillow's address link (`/homes/<address>_rb/`) then silently redirects to the closest thing it has: another unit in the building, or a random search page. Replaced with "Find this listing online", a Google search for the exact street + unit (`findListingUrl`).

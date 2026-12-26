@@ -55,6 +55,7 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    | 009 | `20261226010000_messaging.sql` | Inbox order, read tracking, unread count, live message delivery |
    | 010 | `20261226020000_listing_reports.sql` | Report a listing; 3 reports hide it (`listings.hidden`) |
    | 011 | `20261226030000_reviews_verification.sql` | .edu verification tables, review rules, building-level reviews + ratings |
+   | 012 | `20261227000000_listing_source_details.sql` | MLS number, agent website and brokerage name on listings |
 
    Check each one says "Success". If one fails, fix it before running the next (see DATABASE.md for what each creates).
 

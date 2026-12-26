@@ -19,7 +19,11 @@ export type ListingRow = {
   contact_name: string | null;
   contact_phone: string | null;
   contact_email: string | null;
-  contact_website: string | null;
+  contact_website: string | null; // the brokerage (office) website
+  agent_website: string | null;
+  office_name: string | null;
+  mls_number: string | null;
+  mls_name: string | null;
   price_history: { date: string; price: number }[] | null;
   status: "active";
   last_synced_at: string;
@@ -56,6 +60,10 @@ export function mapListing(r: RentCastListing, syncedAt: string): ListingRow | n
     contact_phone: r.listingAgent?.phone ?? null,
     contact_email: r.listingAgent?.email ?? null,
     contact_website: r.listingOffice?.website ?? null,
+    agent_website: r.listingAgent?.website ?? null,
+    office_name: r.listingOffice?.name ?? null,
+    mls_number: r.mlsNumber?.trim() || null,
+    mls_name: r.mlsName?.trim() || null,
     price_history: history && history.length > 0 ? history : null,
     status: "active",
     last_synced_at: syncedAt,

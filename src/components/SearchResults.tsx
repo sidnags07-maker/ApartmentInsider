@@ -294,7 +294,7 @@ function ListingCard({ l, primaryMode, internship, selected, onHover }: {
   const main = l.commute?.[primaryMode];
   const walk = l.commute?.walk;
   const ModeIcon = primaryMode === "drive" ? CarIcon : TrainIcon;
-  const contact = sublet ? "Message in app" : l.contact_email ? "Agent replies by email" : l.contact_phone ? "Call or text the agent" : "Contact through Zillow";
+  const contact = sublet ? "Message in app" : l.contact_email ? "Agent replies by email" : l.contact_phone ? "Call or text the agent" : "Find listing online";
 
   return (
     <li id={`listing-${l.id}`} onMouseEnter={() => onHover(l.id)} onMouseLeave={() => onHover(null)}

@@ -32,6 +32,8 @@ export type RentCastListing = {
   removedDate: string | null;
   daysOnMarket: number;
   history?: Record<string, RentCastHistoryEntry>; // keyed by date
-  listingAgent?: { name?: string; phone?: string; email?: string };
-  listingOffice?: { name?: string; website?: string };
+  listingAgent?: { name?: string; phone?: string; email?: string; website?: string };
+  listingOffice?: { name?: string; phone?: string; email?: string; website?: string };
+  mlsName?: string | null; // e.g. "RealtyMXNYC" (about 16% of NYC listings)
+  mlsNumber?: string | null; // the listing's ID in that MLS
 };

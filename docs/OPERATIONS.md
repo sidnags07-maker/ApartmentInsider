@@ -82,7 +82,7 @@ To send real email: buy a domain, verify it in Resend, set `RESEND_API_KEY` and 
 - **Straight-line distance** on cards; real time is the commute line (only for the 48 closest, logged-in).
 - **Transit departure time** is estimated from longitude, so it can be off by an hour around daylight saving.
 - **Dense areas** can't detect removals exactly (RentCast sorts by last-seen date, not distance).
-- **RentCast has no listing URLs**; "View on Zillow" opens the address page, which may show the building rather than the unit.
+- **RentCast has no listing URLs**, and many of its listings aren't on Zillow. "Find this listing online" runs a Google search for the exact street + unit (`findListingUrl` in `src/lib/format.ts`), which finds it on Realtor.com, StreetEasy, Zillow or the agent's site.
 - **Some RentCast rows are odd**, e.g. a cheap "4 bd Single Family" that's really one room for rent.
 - **"I have a car"** lives in the URL only; it isn't saved to the profile yet.
 - **Walk to nearest stop, Walk Score** not implemented yet.

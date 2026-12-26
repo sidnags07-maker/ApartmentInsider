@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { bedsLabel, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_NAME, priceDrop, shortPrice } from "@/lib/format";
+import { bedsLabel, findListingUrl, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_NAME, priceDrop, shortPrice } from "@/lib/format";
 import type { Commutes, Mode } from "@/lib/commute/types";
 import { photoUrl } from "@/lib/photos";
 
@@ -358,11 +358,11 @@ function buildPopup(l: MapListing): HTMLElement {
   detailsLink.className = "inline-block rounded-full border border-slate-300 px-3 py-1.5 text-slate-900 no-underline hover:bg-slate-50";
   buttons.append(detailsLink);
   if (l.source !== "user") {
-    // RentCast gives no listing URL, so deep-link to Zillow's page for this exact
-    // address ("_rb" = "go straight to the property"), not a search results page.
-    const zillow = link(`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`, "Zillow ↗", true);
-    zillow.className = "inline-block rounded-full border border-slate-300 px-3 py-1.5 text-slate-900 no-underline hover:bg-slate-50";
-    buttons.append(zillow);
+    // RentCast gives no listing URL; search the web for this exact address + unit
+    // (a Zillow link opened a different unit when the listing wasn't on Zillow).
+    const find = link(findListingUrl(l.address), "Find online ↗", true);
+    find.className = "inline-block rounded-full border border-slate-300 px-3 py-1.5 text-slate-900 no-underline hover:bg-slate-50";
+    buttons.append(find);
   }
   root.append(buttons);
   return root;

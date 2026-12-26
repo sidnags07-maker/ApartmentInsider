@@ -52,7 +52,8 @@ Distance shown on cards is a **straight line**; the commute line underneath is t
 - Sources: `listings` (clustered GeoJSON), `office` (red point + 64-point circle polygon of the radius).
 - Popups are built with `document.createElement` + `textContent` (never `innerHTML`) and links are allowed only if they start with `http(s)://`, because listing text comes from a third party (XSS).
 - Mapbox's CSS forces `position: relative` on the map container, so the map div sits inside an `absolute inset-0` wrapper (otherwise height is 0 and the map is blank).
-- "View on Zillow" deep-links to `https://www.zillow.com/homes/<address>_rb/` because RentCast doesn't provide listing URLs.
+- When RentCast has an **MLS number** (about 16% of listings), the search adds it, which pins down the exact listing. The contact card also shows **"Listed by agent · brokerage"** and an **"Agent's website"** (or **"Brokerage website"**) link: those are the agent's profile or company homepage, never the listing itself, so the label says so. Websites from RentCast go through `safeWebsite` (https only, no `javascript:`, no `user:pass@`).
+- "Find this listing online" opens a Google search for the exact street address + unit (`findListingUrl`), because RentCast doesn't provide listing URLs. A Zillow link was used before, but when the listing isn't on Zillow, Zillow silently opens a **different unit** or even a different city (seen: Unit 841 -> #2-252; an Indianapolis address -> Manhattan rentals).
 
 ## Commute times (step 5)
 
@@ -130,7 +131,7 @@ Every listing page has a `#contact` section; map popups have a **Contact** / **M
 | Sublet (poster is a user) | In-app chat (messaging above) |
 | Agent with a valid email | `EmailComposer`: write the email in the app (pre-filled template), then **Open in email app** (`mailto:`), **Open in Gmail**, or **Copy**. Sent from the user's own email; we never see or store it. |
 | Agent with a valid phone | Call (`tel:`) / Text (`sms:`) |
-| No contact details (~87% of RentCast listings) | Contact on Zillow (link to the address page) |
+| No contact details (~85% of RentCast listings) | Find this listing online (web search for the exact address + unit) |
 
 **Protections (`src/lib/contact.ts`, `EmailComposer`, `SafetyTips`, `ReportButton`):**
 1. **Outside data is checked before it becomes a link.** `safeEmail()` accepts one plain address only (no `?`, `&`, `,`, `;`, spaces), so data like `agent@x.com?bcc=evil@e.com` can't silently copy a stranger. `safePhone()` accepts only US numbers. Subject and body are `encodeURIComponent`-encoded (CRLF line breaks), so typed text can't add recipients either. Failing values just don't get a button.
@@ -220,7 +221,7 @@ The office box (`SearchBar`, `HeroSearch`) uses `AddressInput` with `smart`, whi
 - `/suggest` while typing (debounced 300 ms, previous request aborted), then `/retrieve` for the chosen suggestion's coordinates. Pressing Enter without picking uses the first suggestion.
 - Both calls share a **session token** (`crypto.randomUUID()`), and Mapbox bills one *session* per typing + pick (free tier, then per 1,000 sessions). The token resets after each pick.
 - The saved label is "Company, full address", so the URL and box show both.
-- **Typo backup:** "salesforce indanapolis" returns no company because the city is misspelled. When the first search has no company result and 2+ words, the last 1-2 words are treated as the city, the Geocoding API fixes the spelling ("indanapolis" -> Indianapolis), and the company name is searched near that city, keeping only results in that city.
+- **Typo backup:** "salesforce indanapolis" returns no company because the city is misspelled. When the first search has no company result and 2+ words, the last 1-2 words are treated as the city, the Geocoding API fixes the spelling ("indanapolis" -> Indianapolis), and the company name is searched near that city, keeping only results in that city. The dropdown then says **"Showing results for salesforce Indianapolis"** so the user sees what was changed (only when the spelling actually changed).
 - **Non-offices filtered out:** lockers, parking garages, ATMs, chargers, pickup points (`NOT_AN_OFFICE`), so "amazon seattle" shows offices, not Amazon Lockers.
 - Mapbox's data can be imperfect (it lists Salesforce Tower Indianapolis with the San Francisco street address, though the coordinates are right). We use the coordinates, so search still centers correctly.
 - The sublet form keeps the plain Geocoding mode: a sublet needs a real street address, not a business.
