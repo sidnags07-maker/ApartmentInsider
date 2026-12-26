@@ -7,6 +7,9 @@ import { bedsLabel, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_ICON, price
 import type { Mode } from "@/lib/commute/types";
 import type { Area } from "@/lib/live";
 import LiveUpdates from "./LiveUpdates";
+import Image from "next/image";
+import Link from "next/link";
+import { photoUrl } from "@/lib/photos";
 
 type Props = {
   listings: MapListing[];
@@ -46,15 +49,25 @@ export default function SearchResults({
             const drop = priceDrop(l.price_monthly, l.price_history);
             const hasContact = Boolean(l.contact_phone || l.contact_email);
             return (
-              <li key={l.id} id={`listing-${l.id}`}>
+              <li key={l.id} id={`listing-${l.id}`} className="relative">
                 <button
                   onClick={() => setSelectedId(l.id)}
                   className={`w-full border-b border-gray-100 px-4 py-3 text-left hover:bg-gray-50 dark:border-gray-900 dark:hover:bg-gray-900 ${
                     selectedId === l.id ? "bg-blue-50 dark:bg-blue-950" : ""
                   }`}
                 >
+                  {l.cover_photo && (
+                    <div className="relative mb-2 h-32 w-full overflow-hidden rounded">
+                      <Image src={photoUrl(l.cover_photo)} alt="" fill sizes="384px" className="object-cover" />
+                    </div>
+                  )}
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold">${l.price_monthly.toLocaleString()}/mo</span>
+                    <span className="font-semibold">
+                      ${l.price_monthly.toLocaleString()}/mo
+                      {l.source === "user" && (
+                        <span className="ml-2 rounded bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-800">Sublet</span>
+                      )}
+                    </span>
                     {l.distance_m != null && (
                       <span className="text-xs text-blue-600">{milesLabel(l.distance_m)}</span>
                     )}
@@ -65,12 +78,20 @@ export default function SearchResults({
                       .join(" · ")}
                   </div>
                   <div className="truncate text-xs text-gray-500">{l.address}</div>
+                  {l.source === "user" && (
+                    <div className="text-xs text-purple-700 dark:text-purple-300">
+                      Available {l.available_from} to {l.available_to}{l.furnished ? " · Furnished" : ""}
+                    </div>
+                  )}
                   <CommuteLine commute={l.commute} primaryMode={primaryMode} />
                   <div className="mt-1 flex gap-2 text-xs">
                     {drop > 0 && <span className="text-green-600">↓ ${drop.toLocaleString()}</span>}
                     {hasContact && <span className="text-gray-500">📞 Direct contact</span>}
                   </div>
                 </button>
+                {/* Outside the <button>: a link inside a button is invalid HTML. */}
+                <Link href={`/listings/${l.id}`}
+                  className="absolute bottom-3 right-4 text-xs text-blue-600 hover:underline">Details →</Link>
               </li>
             );
           })}

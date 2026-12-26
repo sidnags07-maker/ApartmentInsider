@@ -89,10 +89,32 @@ Why one broadcast instead of Postgres row changes: a refresh touches hundreds of
 
 **Lazy, not scheduled:** areas refresh only when someone searches them, at most once per 24 h. No one searching = no cost. A nightly job would spend the 50/month budget on areas nobody looks at.
 
+## Sublets (step 6a)
+
+Pages: `/sublets/new` (post), `/listings/[id]` (details, any listing), `/my-listings` (your posts). Actions live in `src/app/sublets/actions.ts` (Server Actions).
+
+**Posting flow** (`SubletForm`):
+1. The browser generates the listing id (`crypto.randomUUID()`).
+2. Each photo is resized to max 1600 px and re-encoded as JPEG on a canvas. This shrinks it and **strips EXIF metadata, including GPS location**.
+3. Photos upload **directly from the browser to Supabase Storage** at `<user id>/<listing id>/<n>.jpg`. Storage rules only allow your own folder. (Server Actions have a 1 MB body limit, and routing photos through our server would waste bandwidth.)
+4. `createSublet()` re-validates every field on the server, checks every photo path is inside `<your id>/<this listing id>/`, inserts the listing (as the user, so RLS applies) and the photo rows.
+5. If anything fails, the browser deletes the photos it uploaded (no orphaned files).
+6. A broadcast (`broadcastAreaChanged`, 300 m around the listing) makes open maps show the new pin live.
+
+**Managing:** `setSubletStatus()` (rented / active) and `deleteSublet()` (removes the photo files, then the row; related rows cascade). Both filter by `owner_id` in the query as well as relying on RLS, and both broadcast so maps update live. Delete uses a two-click confirm in the UI.
+
+**Search:** sublets come back from `search_listings` like any listing, with a purple "Sublet" badge, dates, cover photo, and a "Sublets only" filter (`?sublets=1`). Commute times work the same way.
+
+**Images:** `next/image` only loads from our bucket (`images.remotePatterns` in `next.config.ts`).
+
+**Why every Server Action re-checks everything:** a Server Action is a public POST endpoint. Anyone can call it directly with any arguments, so the form's checks are only for convenience.
+
 ## Security model (summary)
 
 - RLS on every table plus explicit GRANTs (two layers). See DATABASE.md.
 - Server-only functions have `execute` revoked from `public, anon, authenticated`.
+- Server Actions (`sublets/actions.ts`): check login, validate every field, scope every query to the owner.
+- User text (descriptions) is rendered as plain text by React, never as HTML.
 - `/api/refresh-area`: requires JSON content type (blocks cross-site form posts), requires login, validates numbers, hides internal errors.
 - Secrets only in `.env.local` / host env vars; `.data/` (licensed RentCast data) is git-ignored.
 - Paid APIs: database-enforced monthly RentCast budget, Google quota + budget alert, commute lookups capped and login-only.

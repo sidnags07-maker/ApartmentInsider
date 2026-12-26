@@ -8,6 +8,7 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { bedsLabel, MAX_WALK_MINUTES, milesLabel, minutesLabel, MODE_ICON, MODE_NAME, priceDrop, shortPrice } from "@/lib/format";
 import type { Commutes, Mode } from "@/lib/commute/types";
+import { photoUrl } from "@/lib/photos";
 
 export type MapListing = {
   id: string;
@@ -26,6 +27,10 @@ export type MapListing = {
   lat: number;
   lng: number;
   distance_m: number | null;
+  furnished: boolean | null;
+  available_from: string | null; // sublets only
+  available_to: string | null;
+  cover_photo: string | null; // storage path
   commute?: Commutes; // only for the closest results, and only when logged in
 };
 
@@ -281,7 +286,17 @@ function circlePolygon({ lat, lng, radiusM }: Office): GeoJSON.Polygon {
 // so text from the API can't inject scripts into our page (XSS).
 function buildPopup(l: MapListing): HTMLElement {
   const root = el("div", "text-black text-sm space-y-1 pr-4");
+  if (l.cover_photo) {
+    const img = document.createElement("img");
+    img.src = photoUrl(l.cover_photo);
+    img.alt = "";
+    img.className = "mb-1 h-28 w-full rounded object-cover";
+    root.append(img);
+  }
   root.append(el("div", "text-lg font-semibold", `$${l.price_monthly.toLocaleString()}/mo`));
+  if (l.source === "user") {
+    root.append(el("div", "text-purple-700 font-medium", `Sublet · ${l.available_from} to ${l.available_to}`));
+  }
 
   const details = [
     bedsLabel(l.bedrooms),
@@ -317,12 +332,18 @@ function buildPopup(l: MapListing): HTMLElement {
   }
   if (contact.childElementCount > 0) root.append(contact);
 
-  // RentCast gives no listing URL, so deep-link to Zillow's page for this exact
-  // address ("_rb" = "go straight to the property"), not a search results page.
-  const zillow = `https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`;
-  const find = link(zillow, "View on Zillow →", true);
-  find.className = "inline-block mt-2 rounded bg-black px-3 py-1.5 text-white no-underline";
-  root.append(find);
+  const buttons = el("div", "flex gap-2 mt-2");
+  const detailsLink = link(`/listings/${encodeURIComponent(l.id)}`, "Details →");
+  detailsLink.className = "inline-block rounded bg-black px-3 py-1.5 text-white no-underline";
+  buttons.append(detailsLink);
+  if (l.source !== "user") {
+    // RentCast gives no listing URL, so deep-link to Zillow's page for this exact
+    // address ("_rb" = "go straight to the property"), not a search results page.
+    const zillow = link(`https://www.zillow.com/homes/${encodeURIComponent(l.address)}_rb/`, "Zillow ↗", true);
+    zillow.className = "inline-block rounded border border-gray-400 px-3 py-1.5 text-black no-underline";
+    buttons.append(zillow);
+  }
+  root.append(buttons);
   return root;
 }
 

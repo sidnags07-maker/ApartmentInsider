@@ -29,7 +29,8 @@ Created automatically by the `on_auth_user_created` trigger (`handle_new_user()`
 | `location` | geography point, GIST indexed |
 | `lat`, `lng` | **Generated** from `location` (migration 004), so the app can read plain numbers |
 | `price_monthly`, `bedrooms` (0 = studio), `bathrooms`, `square_feet`, `property_type` | |
-| `furnished`, `available_from`, `available_to`, `min_stay_months`, `landlord_approved_sublet` | For sublets (step 6) |
+| `furnished`, `available_from`, `available_to`, `min_stay_months`, `landlord_approved_sublet` | Sublet fields (step 6). Posting requires confirming the user may sublet. |
+| `description` | Sublet description, max 4000 characters (migration 008) |
 | `contact_name`, `contact_phone`, `contact_email`, `contact_website` | From RentCast's listing agent/office when present (~13%) |
 | `price_history` | jsonb `[{date, price}]`, used for the "↓ $X" price-drop badge |
 | `listed_date`, `last_synced_at` | `last_synced_at` = last time RentCast confirmed it |
@@ -39,7 +40,10 @@ Created automatically by the `on_auth_user_created` trigger (`handle_new_user()`
 A check constraint requires `owner_id` for user rows and `external_id` for RentCast rows.
 
 ### `listing_photos`
-`listing_id`, `url`, `position`. For step 6.
+`listing_id`, `url`, `position` (0 = cover). `url` holds the **storage path** (`<user id>/<listing id>/0.jpg`) in the `listing-photos` bucket, not a full URL; `src/lib/photos.ts` turns it into a URL.
+
+### Storage bucket `listing-photos`
+Public read (anyone can view a photo by URL). 5 MB max, JPEG/PNG/WebP only (enforced by Supabase). Policies on `storage.objects`: logged-in users can upload, update and delete only inside the folder named after their own user id.
 
 ### `commute_cache`
 Primary key `(listing_id, dest_lat, dest_lng, mode)`. `dest_lat/lng` are `numeric(6,3)/(7,3)` (office rounded to ~110 m). `mode` in `drive|transit|walk|bike`. `minutes`/`meters` **NULL = no route** (migration 006; both-or-neither check). `computed_at` drives the 30-day expiry.
@@ -64,7 +68,7 @@ Primary key `(provider, month)`, `requests`. RLS on, no policies: server only.
 | Function | Who can run it | What it does |
 |---|---|---|
 | `handle_new_user()` | trigger | Creates the profile row on sign-up |
-| `search_listings(p_lat, p_lng, p_radius_m, p_max_price?, p_min_beds?, p_limit=500)` | anon, authenticated | Active listings within the radius, filtered, nearest first, max 1000. `security invoker` so RLS applies. |
+| `search_listings(p_lat, p_lng, p_radius_m, p_max_price?, p_min_beds?, p_limit=500, p_sublets_only=false)` | anon, authenticated, service_role | Active listings within the radius, filtered, nearest first, max 1000, with sublet dates and the cover photo path. `security invoker` so RLS applies. |
 | `mark_stale_rentcast_listings(p_lat, p_lng, p_radius_m, p_synced_before)` | service_role | Marks RentCast listings in the circle that weren't seen in this sync as `removed`. Only called when the fetch was complete. |
 | `claim_api_request(p_provider, p_monthly_limit)` | service_role | Atomically adds 1 to this month's counter if under the limit. Returns true/false. One statement, so it can't overshoot. |
 | `area_status(p_lat, p_lng, p_radius_m, p_ttl_hours)` | service_role | `fresh` / `busy` / `stale` for a search circle (250 m slack) |
@@ -103,6 +107,7 @@ The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
 | `20261225030000_search_listings.sql` | `search_listings()` |
 | `20261225040000_commute_no_route.sql` | nullable minutes/meters + both-or-neither check |
 | `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
+| `20261226000000_sublets.sql` | `listings.description`; `listing-photos` bucket + storage policies; `search_listings` recreated with sublet columns, cover photo, `p_sublets_only` |
 
 After a migration that changes tables or functions, `notify pgrst, 'reload schema'` tells the REST API to pick up the change (included at the end of the files that need it).
 

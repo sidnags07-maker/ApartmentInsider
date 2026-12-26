@@ -5,9 +5,9 @@
 //   someone else is on it -> do nothing, their refresh will update everyone
 //   stale                -> fetch, update the database, tell open maps to reload
 import { randomUUID } from "node:crypto";
+import { broadcastAreaChanged } from "@/lib/broadcast";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { METERS_PER_MILE } from "@/lib/format";
-import { AREA_REFRESHED, LIVE_CHANNEL, type AreaRefreshedMessage } from "@/lib/live";
 import { syncArea } from "./sync";
 
 export const FRESH_HOURS = 24;
@@ -93,7 +93,7 @@ export async function refreshArea(lat: number, lng: number, radiusM: number): Pr
   };
 
   // 5. Push: tell every open map "this area changed". One message, not one per listing.
-  await broadcastAreaRefreshed({ refreshId, lat: center.lat, lng: center.lng, radiusM });
+  await broadcastAreaChanged({ lat: center.lat, lng: center.lng, radiusM }, refreshId);
   return outcome;
 }
 
@@ -103,16 +103,4 @@ async function countActive(center: { lat: number; lng: number }, radiusM: number
     p_lat: center.lat, p_lng: center.lng, p_radius_m: radiusM, p_limit: 1000,
   });
   return error ? 0 : (data?.length ?? 0);
-}
-
-async function broadcastAreaRefreshed(msg: AreaRefreshedMessage) {
-  const admin = createAdminClient();
-  const channel = admin.channel(LIVE_CHANNEL);
-  try {
-    // httpSend = send over plain HTTPS. The server doesn't need to stay connected.
-    const res = await channel.httpSend(AREA_REFRESHED, msg);
-    if (!res.success) console.error("Broadcast failed:", res.status, res.error);
-  } finally {
-    await admin.removeChannel(channel);
-  }
 }

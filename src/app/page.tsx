@@ -1,6 +1,6 @@
 // Home page: header + search bar + results list + map.
 // Server Component: reads the search from the URL, queries the database, then sends the page.
-import Link from "next/link";
+import SiteHeader from "@/components/SiteHeader";
 import { createClient } from "@/lib/supabase/server";
 import SearchBar from "@/components/SearchBar";
 import SearchResults from "@/components/SearchResults";
@@ -32,6 +32,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const radiusMi = num(sp.radius, 0.5, 10) ?? (hasOffice ? 3 : DEFAULT_RADIUS_MI);
   const maxPrice = num(sp.maxPrice, 1, 1_000_000);
   const minBeds = num(sp.minBeds, 0, 10);
+  const subletsOnly = sp.sublets === "1";
 
   const center = hasOffice ? { lat, lng } : DEFAULT_CENTER;
   const radiusM = Math.round(radiusMi * METERS_PER_MILE);
@@ -42,7 +43,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const { data: auth } = await supabase.auth.getClaims();
   const userId = auth?.claims?.sub;
   const { data: profile } = userId
-    ? await supabase.from("profiles").select("name, has_car").eq("id", userId).single()
+    ? await supabase.from("profiles").select("has_car").eq("id", userId).single()
     : { data: null };
 
   // PostGIS search in the database: within the radius, matching filters, closest first.
@@ -52,6 +53,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
     p_radius_m: radiusM,
     p_max_price: maxPrice,
     p_min_beds: minBeds,
+    p_sublets_only: subletsOnly,
   });
 
   const office: Office | null = hasOffice ? { lat, lng, radiusM } : null;
@@ -86,26 +88,7 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="space-y-3 border-b border-gray-200 px-4 py-3 dark:border-gray-800">
-        <div className="flex items-center justify-between">
-          <span className="text-lg font-semibold">ApartmentInsider</span>
-          {userId ? (
-            <div className="flex items-center gap-3 text-sm">
-              <span className="text-gray-500">{profile?.name ?? auth?.claims?.email}</span>
-              <form action="/auth/signout" method="post">
-                <button className="rounded-md border border-gray-300 px-3 py-1">Log out</button>
-              </form>
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="rounded-md bg-black px-3 py-1.5 text-sm text-white dark:bg-white dark:text-black"
-            >
-              Log in
-            </Link>
-          )}
-        </div>
-
+      <SiteHeader>
         {/* key: reset the form's state whenever the URL's search changes */}
         <SearchBar
           key={JSON.stringify(sp)}
@@ -118,9 +101,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
             minBeds,
             hasCar,
             sort,
+            subletsOnly,
           }}
         />
-      </header>
+      </SiteHeader>
 
       <main className="min-h-0 flex-1">
         {error ? (

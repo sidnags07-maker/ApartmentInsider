@@ -48,6 +48,7 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    | 005 | `20261225030000_search_listings.sql` | `search_listings()` PostGIS search |
    | 006 | `20261225040000_commute_no_route.sql` | Cache "no route found" commute answers |
    | 007 | `20261225050000_live_refresh.sql` | API budget counter, area freshness + lock, expiry |
+   | 008 | `20261226000000_sublets.sql` | Sublet description, `listing-photos` storage bucket + rules, new `search_listings` |
 
    Check each one says "Success". If one fails, fix it before running the next (see DATABASE.md for what each creates).
 
@@ -55,7 +56,8 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    - Site URL: `http://localhost:3000` (your real domain once deployed)
    - Redirect URLs: add `http://localhost:3000/auth/callback` (and `https://<your-domain>/auth/callback` when deployed)
 5. **Email sign-up** works out of the box (Authentication → Providers → Email). Supabase's built-in email sender is rate limited; set up custom SMTP before real users.
-6. **Realtime**: nothing to do. The app uses public broadcast channels, which are allowed by default. If you ever switch Realtime to "private channels only", live updates stop until you add channel policies.
+6. **Storage**: nothing to do. Migration 008 creates the public `listing-photos` bucket (5 MB, JPEG/PNG/WebP only) and its upload rules. Check it under Storage after running it.
+7. **Realtime**: nothing to do. The app uses public broadcast channels, which are allowed by default. If you ever switch Realtime to "private channels only", live updates stop until you add channel policies.
 
 ## 3. Google sign-in
 

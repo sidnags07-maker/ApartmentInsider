@@ -13,6 +13,8 @@ Interns and new hires usually need a place for 3 to 6 months in a city they don'
 - **"I have a car" toggle**: ranks by drive time instead of transit time
 - **Map + list**: clustered pins, your office and search circle, click a card to open its pin and vice versa
 - **Live listings**: an area is refreshed from RentCast when searched and older than 24 h; rented listings disappear and new ones appear without reloading, for everyone viewing that area
+- **Post a sublet**: address autocomplete, dates, furnished, up to 8 photos (resized and stripped of GPS data in the browser), shows up live on everyone's map
+- **Listing pages and "My listings"**: details, photo gallery, mark as rented, delete
 - **Accounts**: email/password and Google sign-in (Supabase Auth)
 - **Shareable searches**: the whole search lives in the URL
 - **Cost guards**: monthly API budget enforced in the database, commute lookups only for logged-in users
@@ -70,16 +72,26 @@ src/
     auth/signout/route.ts     POST: signs out
     auth/error/page.tsx       Shown when sign-in fails
     api/refresh-area/route.ts POST: refresh an area's listings from RentCast
+    sublets/new/page.tsx      Post a sublet
+    sublets/actions.ts        Server Actions: create, mark rented/active, delete
+    listings/[id]/page.tsx    Listing details (any listing)
+    my-listings/page.tsx      Your posted sublets
   components/
     SearchBar.tsx             Address autocomplete + filters, writes the search to the URL
     SearchResults.tsx         List + map side by side, shared selection
     ListingsMap.tsx           Mapbox map: clusters, office circle, popups
     LiveUpdates.tsx           Starts refreshes, listens for live updates, status line
+    SiteHeader.tsx            Top bar + nav on every page
+    AddressInput.tsx          Mapbox address autocomplete (search bar + sublet form)
+    SubletForm.tsx            Sublet form, photo resize + upload
+    OwnerControls.tsx         Mark rented / delete buttons
   lib/
     supabase/                 client.ts (browser), server.ts (server, user's session), admin.ts (secret key)
     rentcast/                 client.ts (API), mapListing.ts, sync.ts (upsert), refresh.ts (on-demand)
     commute/                  mapbox.ts, google.ts, getCommutes.ts (cache-first), types.ts
     live.ts                   Realtime channel names + circle overlap helper
+    broadcast.ts              Server: send "area changed" to open maps
+    photos.ts                 Storage path -> public URL
     format.ts                 Display helpers ($5.2k, 0.8 mi, 1h 12m)
   proxy.ts                    Runs on every request: refreshes the login session cookie
 scripts/sync-rentcast.ts      Manual RentCast sync (npm run sync)
