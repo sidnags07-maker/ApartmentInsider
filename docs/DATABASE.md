@@ -1,0 +1,126 @@
+# Database
+
+Supabase Postgres with PostGIS. The schema lives in `supabase/migrations/` and is applied by running each file in order in the SQL Editor. **Never edit an old migration that has already run; add a new one.**
+
+## Conventions
+
+- Locations are `extensions.geography(Point, 4326)`. Write them as `SRID=4326;POINT(lng lat)`: **longitude first** (x, y).
+- Distances are meters (`ST_DWithin`, `ST_Distance` on geography).
+- Allowed values use `check (x in (...))` instead of Postgres enums (easier to change later).
+- Policies use `(select auth.uid())` instead of `auth.uid()` so Postgres evaluates it once per query, not once per row.
+- Functions use `set search_path = ''` and fully qualified names (`public.`, `extensions.`), which prevents search-path hijacking.
+
+## Tables
+
+### `profiles`: one per user
+`id` (= `auth.users.id`), `name`, `school`, `edu_verified`, `has_car`, `is_admin`, `created_at`.
+Created automatically by the `on_auth_user_created` trigger (`handle_new_user()`), which copies the name from sign-up metadata or Google.
+
+### `workplaces`: a user's internship (not used by the UI yet)
+`user_id`, `company_name`, `address`, `location`, `start_date`, `end_date` (must be after start), `max_budget`, `max_commute_minutes`.
+
+### `listings`: RentCast listings and (later) user sublets
+| Column | Notes |
+|---|---|
+| `source` | `'rentcast'` or `'user'` |
+| `external_id` | RentCast id, **unique**: the sync upserts on it |
+| `owner_id` | Set for user sublets |
+| `address`, `city`, `state`, `zip` | |
+| `location` | geography point, GIST indexed |
+| `lat`, `lng` | **Generated** from `location` (migration 004), so the app can read plain numbers |
+| `price_monthly`, `bedrooms` (0 = studio), `bathrooms`, `square_feet`, `property_type` | |
+| `furnished`, `available_from`, `available_to`, `min_stay_months`, `landlord_approved_sublet` | For sublets (step 6) |
+| `contact_name`, `contact_phone`, `contact_email`, `contact_website` | From RentCast's listing agent/office when present (~13%) |
+| `price_history` | jsonb `[{date, price}]`, used for the "↓ $X" price-drop badge |
+| `listed_date`, `last_synced_at` | `last_synced_at` = last time RentCast confirmed it |
+| `walk_score`, `transit_score`, `nearest_stop_meters` | Reserved, not filled yet |
+| `status` | `'active'`, `'rented'`, `'removed'`. Only active rows are public. |
+
+A check constraint requires `owner_id` for user rows and `external_id` for RentCast rows.
+
+### `listing_photos`
+`listing_id`, `url`, `position`. For step 6.
+
+### `commute_cache`
+Primary key `(listing_id, dest_lat, dest_lng, mode)`. `dest_lat/lng` are `numeric(6,3)/(7,3)` (office rounded to ~110 m). `mode` in `drive|transit|walk|bike`. `minutes`/`meters` **NULL = no route** (migration 006; both-or-neither check). `computed_at` drives the 30-day expiry.
+
+### `reviews`
+`listing_id`, `user_id`, `rating` 1 to 5, `body`, `stayed_from/to`. One review per user per listing. For step 7.
+
+### `saved_listings`
+`(user_id, listing_id)`. For favorites.
+
+### `conversations`, `messages`
+A conversation is one renter + one owner about one listing (`unique (listing_id, renter_id)`, renter can't be owner). Messages are 1 to 5000 characters. For step 6.
+
+### `rentcast_areas`: which areas we fetched and when
+Primary key `(center_lat, center_lng, radius_m)`, plus `last_fetched_at`, `listing_count`, `complete` (false = more listings exist than we downloaded), `refresh_started_at` (a refresh is in progress). RLS on with no policies: server only.
+
+### `api_usage`: monthly API request counter
+Primary key `(provider, month)`, `requests`. RLS on, no policies: server only.
+
+## Functions
+
+| Function | Who can run it | What it does |
+|---|---|---|
+| `handle_new_user()` | trigger | Creates the profile row on sign-up |
+| `search_listings(p_lat, p_lng, p_radius_m, p_max_price?, p_min_beds?, p_limit=500)` | anon, authenticated | Active listings within the radius, filtered, nearest first, max 1000. `security invoker` so RLS applies. |
+| `mark_stale_rentcast_listings(p_lat, p_lng, p_radius_m, p_synced_before)` | service_role | Marks RentCast listings in the circle that weren't seen in this sync as `removed`. Only called when the fetch was complete. |
+| `claim_api_request(p_provider, p_monthly_limit)` | service_role | Atomically adds 1 to this month's counter if under the limit. Returns true/false. One statement, so it can't overshoot. |
+| `area_status(p_lat, p_lng, p_radius_m, p_ttl_hours)` | service_role | `fresh` / `busy` / `stale` for a search circle (250 m slack) |
+| `begin_area_refresh(...)` | service_role | Takes an advisory lock, checks status, claims the area. Returns `claimed`, `fresh` or `busy`. |
+| `expire_unconfirmed_listings(p_days)` | service_role | Marks RentCast listings not confirmed in `p_days` as removed (safety net for dense areas) |
+
+Postgres lets everyone execute new functions by default, so every server-only function has `revoke execute ... from public, anon, authenticated`.
+
+## Security: two layers
+
+1. **GRANTs** decide which tables a role can touch at all. `anon` can only read the public tables. `service_role` gets everything (migration 002, because this project doesn't grant it automatically).
+2. **Row-level security (RLS)** decides which rows. Every table has RLS on.
+
+| Table | Who can read | Who can write |
+|---|---|---|
+| profiles | logged-in users | yourself (update) |
+| workplaces | yourself | yourself |
+| listings | everyone (active only); owners see their own in any status | users insert/update/delete their own **sublets** only; RentCast rows only via the server |
+| listing_photos | everyone | the listing's owner |
+| commute_cache | everyone | server only |
+| reviews | everyone | yourself |
+| saved_listings | yourself | yourself |
+| conversations / messages | the two participants | participants, as themselves |
+| rentcast_areas, api_usage | server only | server only |
+
+The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
+
+## Migrations
+
+| File | Summary |
+|---|---|
+| `20261224000000_init.sql` | PostGIS; all core tables; profile trigger + backfill; indexes; grants; RLS policies |
+| `20261225000000_service_role_grants.sql` | `grant all` to service_role on tables/sequences + default privileges |
+| `20261225010000_rentcast_sync.sql` | listing columns (property_type, square_feet, listed_date, contact_website, price_history); `rentcast_areas`; `mark_stale_rentcast_listings` |
+| `20261225020000_listing_lat_lng.sql` | generated `lat`/`lng` columns |
+| `20261225030000_search_listings.sql` | `search_listings()` |
+| `20261225040000_commute_no_route.sql` | nullable minutes/meters + both-or-neither check |
+| `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
+
+After a migration that changes tables or functions, `notify pgrst, 'reload schema'` tells the REST API to pick up the change (included at the end of the files that need it).
+
+## Useful queries (SQL Editor)
+
+```sql
+-- RentCast requests used this month
+select * from public.api_usage order by month desc;
+
+-- Areas we've loaded
+select *, now() - last_fetched_at as age from public.rentcast_areas order by last_fetched_at desc;
+
+-- Active listings per city
+select city, state, count(*) from public.listings where status = 'active' group by 1, 2 order by 3 desc;
+
+-- Commute cache size by mode
+select mode, count(*), count(*) filter (where minutes is null) as no_route from public.commute_cache group by 1;
+
+-- Test the search (Midtown, 1 mile, under $4000)
+select address, price_monthly, round(distance_m) from public.search_listings(40.7549, -73.984, 1609, 4000) limit 10;
+```

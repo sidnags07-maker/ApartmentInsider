@@ -1,36 +1,101 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ApartmentInsider
 
-## Getting Started
+Find short-term housing near your internship or new job, ranked by your **real commute**, not just distance.
 
-First, run the development server:
+Interns and new hires usually need a place for 3 to 6 months in a city they don't know. ApartmentInsider lets you type your office address and shows rentals around it with the commute time by transit, car or on foot, your budget and bedroom filters, and the listing agent's contact details when available. Listings stay current on their own: when you search an area, the app refreshes it if its copy is old, and every open map updates live.
+
+> **Status:** in development. Steps 1 to 5 of 7 are done (see [Roadmap](#roadmap)).
+
+## Features
+
+- **Search by office address**: autocomplete (Mapbox geocoding), radius, max rent, bedrooms
+- **Commute times**: transit (Google Routes), driving and walking (Mapbox Matrix), cached in the database
+- **"I have a car" toggle**: ranks by drive time instead of transit time
+- **Map + list**: clustered pins, your office and search circle, click a card to open its pin and vice versa
+- **Live listings**: an area is refreshed from RentCast when searched and older than 24 h; rented listings disappear and new ones appear without reloading, for everyone viewing that area
+- **Accounts**: email/password and Google sign-in (Supabase Auth)
+- **Shareable searches**: the whole search lives in the URL
+- **Cost guards**: monthly API budget enforced in the database, commute lookups only for logged-in users
+
+## Tech stack
+
+| Part | Choice |
+|---|---|
+| Framework | Next.js 16 (App Router, TypeScript, Turbopack), React 19, Tailwind CSS 4 |
+| Database | Supabase Postgres + **PostGIS** (geography points, GIST index, `ST_DWithin`) |
+| Auth | Supabase Auth (email + Google OAuth, PKCE, cookies via `@supabase/ssr`) |
+| Live updates | Supabase Realtime (broadcast) |
+| Listings | RentCast API (long-term rental listings) |
+| Maps, geocoding, drive/walk times | Mapbox GL JS, Geocoding v6, Matrix API |
+| Transit times | Google Routes API (Compute Route Matrix) |
+
+## Quick start
+
+You need Node 20+ and the accounts/keys listed in [docs/SETUP.md](docs/SETUP.md).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local      # then fill in the values (never commit this file)
+# run every file in supabase/migrations/ in order, in the Supabase SQL Editor
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Load some listings without spending API requests (if you have a saved file):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run sync -- --file .data/rentcast_nyc.json --lat 40.7549 --lng=-73.9840 --radius 5
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Or just log in and search an office address: the app fetches that area from RentCast automatically.
 
-## Learn More
+## Documentation
 
-To learn more about Next.js, take a look at the following resources:
+| Doc | What's in it |
+|---|---|
+| [docs/SETUP.md](docs/SETUP.md) | Setting everything up from zero: every account, key, dashboard setting and migration |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works: request flow, search, commutes, caching, live refresh, design decisions |
+| [docs/DATABASE.md](docs/DATABASE.md) | Every table, function, security rule and migration |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | API budgets and costs, the sync script, checking usage, known limitations |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Errors we've hit and how they were fixed |
+| [PLAN.md](PLAN.md) | The original product plan and build order |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/
+  app/
+    page.tsx                  Home: reads the search from the URL, runs it, renders results
+    login/page.tsx            Email + Google sign-in / sign-up
+    auth/callback/route.ts    Finishes sign-in (exchanges the code for a session)
+    auth/signout/route.ts     POST: signs out
+    auth/error/page.tsx       Shown when sign-in fails
+    api/refresh-area/route.ts POST: refresh an area's listings from RentCast
+  components/
+    SearchBar.tsx             Address autocomplete + filters, writes the search to the URL
+    SearchResults.tsx         List + map side by side, shared selection
+    ListingsMap.tsx           Mapbox map: clusters, office circle, popups
+    LiveUpdates.tsx           Starts refreshes, listens for live updates, status line
+  lib/
+    supabase/                 client.ts (browser), server.ts (server, user's session), admin.ts (secret key)
+    rentcast/                 client.ts (API), mapListing.ts, sync.ts (upsert), refresh.ts (on-demand)
+    commute/                  mapbox.ts, google.ts, getCommutes.ts (cache-first), types.ts
+    live.ts                   Realtime channel names + circle overlap helper
+    format.ts                 Display helpers ($5.2k, 0.8 mi, 1h 12m)
+  proxy.ts                    Runs on every request: refreshes the login session cookie
+scripts/sync-rentcast.ts      Manual RentCast sync (npm run sync)
+supabase/migrations/          Database schema, in order
+```
 
-## Deploy on Vercel
+## Roadmap
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. [x] Next.js + Supabase + login (email, Google)
+2. [x] Database tables, PostGIS, row-level security
+3. [x] RentCast listings + map
+4. [x] Search by office with PostGIS
+5. [x] Commute times + caching, live listing refresh
+6. [ ] User-posted sublets, photos, messaging
+7. [ ] Reviews and .edu verification
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Data and terms
+
+Listing data comes from RentCast and stays in our database; saved raw API responses (`.data/`) are never committed. The "View on Zillow" button only links to Zillow's public page for the address; nothing is scraped.

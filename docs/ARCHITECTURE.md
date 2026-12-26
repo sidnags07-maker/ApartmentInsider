@@ -1,0 +1,110 @@
+# Architecture
+
+How a search turns into a page, and why things are built the way they are.
+
+## Big picture
+
+```
+Browser ──► proxy.ts (refresh session cookie)
+        ──► app/page.tsx (Server Component)
+              ├─ getClaims()                       who is logged in (verified JWT)
+              ├─ rpc search_listings               PostGIS search in Postgres
+              ├─ getAreaStatus()                   is our copy of this area < 24 h old?
+              └─ getCommutes()                     cache first, then Mapbox / Google
+        ◄── HTML with listings + commutes
+Browser: SearchResults (list + map) + LiveUpdates
+              ├─ POST /api/refresh-area            only if the area is stale
+              └─ Realtime channel "listings"       re-run the search when an overlapping area changes
+```
+
+Server code holds every secret key. The browser only ever gets the Supabase URL, the publishable key and the Mapbox public token.
+
+## Three Supabase clients (`src/lib/supabase/`)
+
+| File | Runs in | Key | Respects RLS? | Used for |
+|---|---|---|---|---|
+| `client.ts` | Browser | publishable | Yes | Login page, Realtime subscription |
+| `server.ts` | Server | publishable + user's cookie | Yes, as that user | Page queries, auth checks |
+| `admin.ts` | Server only | **secret** | **No** | Sync, refresh, commute cache writes, budget |
+
+`admin.ts` must never be imported into a `"use client"` file. Even if it were, `SUPABASE_SECRET_KEY` has no `NEXT_PUBLIC_` prefix, so Next.js would not send it.
+
+## Authentication
+
+- **Email/password** and **Google OAuth** through Supabase Auth, PKCE flow.
+- Both send the user back to `/auth/callback`, which calls `exchangeCodeForSession(code, flowId)` and redirects to `/` (or `/auth/error`).
+- **`src/proxy.ts`** (Next 16's new name for middleware) runs on every non-static request and calls `getClaims()`, which refreshes an expiring session and writes the new cookie. Users stay logged in past the 1-hour access token.
+- Always use `getClaims()` on the server (verifies the JWT signature), never trust `getSession()` for authorization.
+- Sign-out is a POST (`/auth/signout`, 303 to `/login`) so a link or image can't log someone out.
+
+## Search (step 4)
+
+1. `SearchBar` autocompletes the address with Mapbox Geocoding v6 (debounced 300 ms, previous request cancelled with `AbortController`).
+2. Submitting writes the search to the URL: `/?address=…&lat=…&lng=…&radius=3&maxPrice=4000&minBeds=1&car=0&sort=commute`. Refresh, back button and sharing all work.
+3. `page.tsx` parses every URL value with range checks (`num(value, min, max)`): URL input is untrusted.
+4. `search_listings()` (Postgres function, `security invoker` so RLS applies) uses `ST_DWithin` on the GIST-indexed `geography` column, filters price/beds, orders by `ST_Distance`, caps at 1000 rows.
+
+Distance shown on cards is a **straight line**; the commute line underneath is the real route time.
+
+## Map (step 3)
+
+- `ListingsMap` creates the Mapbox map **once**; later searches only call `setData` on its sources and move the camera.
+- Sources: `listings` (clustered GeoJSON), `office` (red point + 64-point circle polygon of the radius).
+- Popups are built with `document.createElement` + `textContent` (never `innerHTML`) and links are allowed only if they start with `http(s)://`, because listing text comes from a third party (XSS).
+- Mapbox's CSS forces `position: relative` on the map container, so the map div sits inside an `absolute inset-0` wrapper (otherwise height is 0 and the map is blank).
+- "View on Zillow" deep-links to `https://www.zillow.com/homes/<address>_rb/` because RentCast doesn't provide listing URLs.
+
+## Commute times (step 5)
+
+`src/lib/commute/getCommutes.ts`:
+
+1. Modes: no car → `transit` + `walk`; car → `drive` + `walk`.
+2. Only the **48 closest** results, and only for **logged-in** users (stops anyone from scripting searches to run up the API bill).
+3. Office coordinates are **rounded to 3 decimals (~110 m)** so coworkers at the same building share cache rows. The route is computed to the rounded point so cache keys match exactly.
+4. Read `commute_cache` rows newer than **30 days**.
+5. For what's missing, call in batches (**matrix** requests: many origins, one destination):
+   - Mapbox Matrix (drive/walk/bike): 24 homes + office per request
+   - Google Compute Route Matrix (transit): up to 100 homes per request, departure = **next weekday 8:30am** at the office (time zone estimated as `round(lng / 15)` hours)
+6. Save every answer, including **"no route" (NULL minutes)** so we never pay to ask again.
+7. A provider failing (missing key, quota, outage) is logged and skipped: the page still shows listings and the other modes.
+
+Sorting with `sort=commute`: fastest primary-mode time first; listings without a time keep distance order after them.
+
+## Live listings (step 5+)
+
+Goal: rented listings disappear and new ones appear without a reload.
+
+**Stale-while-revalidate:**
+1. The page renders immediately from the database.
+2. `getAreaStatus()` asks Postgres if an area fetched in the last 24 h covers the whole search circle (`fresh` / `busy` / `stale`). This costs no API request.
+3. If stale and the user is logged in, `LiveUpdates` POSTs `/api/refresh-area`.
+4. `refreshArea()`:
+   - `begin_area_refresh()`: check + claim the area in one locked step (advisory lock) so two simultaneous searches don't both spend requests
+   - `syncArea()` with `beforeRequest` → `claim_api_request()` before **each** page (atomic budget check, hard stop at the monthly limit)
+   - upsert listings, mark missing ones removed **only if the list was complete**, run the 30-day expiry
+   - **broadcast one message** `area_refreshed {refreshId, lat, lng, radiusM}` on Realtime channel `listings` via `httpSend`
+5. Every open page whose search circle overlaps calls `router.refresh()`, which re-runs the server search (and commutes for new listings). The triggering page ignores its own `refreshId`.
+
+Why one broadcast instead of Postgres row changes: a refresh touches hundreds of rows; pushing each would flood browsers and hit Realtime rate limits. Also RLS hides rows once they're `removed`, so row-level change events wouldn't reach viewers anyway.
+
+**Lazy, not scheduled:** areas refresh only when someone searches them, at most once per 24 h. No one searching = no cost. A nightly job would spend the 50/month budget on areas nobody looks at.
+
+## Security model (summary)
+
+- RLS on every table plus explicit GRANTs (two layers). See DATABASE.md.
+- Server-only functions have `execute` revoked from `public, anon, authenticated`.
+- `/api/refresh-area`: requires JSON content type (blocks cross-site form posts), requires login, validates numbers, hides internal errors.
+- Secrets only in `.env.local` / host env vars; `.data/` (licensed RentCast data) is git-ignored.
+- Paid APIs: database-enforced monthly RentCast budget, Google quota + budget alert, commute lookups capped and login-only.
+
+## Key decisions
+
+| Decision | Why |
+|---|---|
+| Supabase over MongoDB | Relational data (users, listings, reviews, messages), PostGIS for geo search, RLS, built-in auth/realtime |
+| RentCast for listings | Licensed API; scraping Zillow/StreetEasy breaks their terms and breaks often |
+| Nationwide, tested on NYC/SF/Seattle/Chicago/Austin | Interns go to big cities |
+| Mapbox for drive/walk + Google for transit | Mapbox has no transit; Google has transit; Mapbox's free tier is larger |
+| Search state in the URL | Shareable, bookmarkable, survives refresh |
+| Postgres functions for search and budget | Filtering/sorting near the data with indexes; atomic counters can't overshoot |
+| Show contact info when present + link out | Only about 13% of RentCast listings include agent contact details |

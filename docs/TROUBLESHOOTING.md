@@ -1,0 +1,80 @@
+# Troubleshooting
+
+Every problem we actually hit while building, with the cause and the fix.
+
+## Setup and keys
+
+**App can't connect to Supabase / env values look wrong**
+`.env.local` was missing, or values had a **leading space** from pasting (`KEY= value`).
+Fix: create it from `.env.example`; remove spaces after `=`. Check without printing secrets:
+```bash
+grep -E '^[A-Z_]+= ' .env.local | cut -d= -f1    # lists keys that start with a space
+```
+Restart `npm run dev` if a value still seems stale.
+
+**Google sign-in: "Unsupported provider: missing OAuth secret"**
+The Client Secret wasn't saved in Supabase → Authentication → Providers → Google. Paste it and click Save.
+
+**Google sign-in redirects to an error page**
+The Google client's Authorized redirect URI must be exactly `https://<project-ref>.supabase.co/auth/v1/callback`, and Supabase's Redirect URLs must include `http://localhost:3000/auth/callback`.
+
+## Database
+
+**`42501 permission denied` using the secret key**
+This project doesn't grant tables to `service_role` automatically. Run migration 002 (`service_role_grants`). New tables need `grant all ... to service_role` too.
+
+**`Could not find the 'X' column of 'listings' in the schema cache`**
+A migration didn't actually run (or the REST API hasn't reloaded). Re-run the migration and check for "Success"; it ends with `notify pgrst, 'reload schema'`.
+
+**`Couldn't load listings: Could not find the function public.search_listings`**
+Migration 005 hasn't been run.
+
+**Logged-out REST calls return 401 for some tables**
+Expected: only listings, photos, reviews and commute_cache are public. Profiles, workplaces, saved listings and messages need login.
+
+## RentCast
+
+**`403 billing/subscription-inactive`**
+No active plan. Activate the free Developer plan in the RentCast dashboard.
+
+**"Monthly RentCast limit reached" / list says "monthly update limit reached"**
+The `api_usage` counter hit the limit. The app keeps showing saved listings. Wait for the 1st, raise `RENTCAST_MONTHLY_LIMIT` (stay under your plan), or upgrade RentCast.
+
+**Sync script: `Top-level await is currently not supported with the "cjs" output format`**
+tsx runs scripts as CommonJS; wrap the code in `async function main()`.
+
+**Sync script treats the longitude as a flag**
+Write `--lng=-73.9840` (with `=`).
+
+## Map and UI
+
+**Map is blank but the listing count shows**
+Mapbox's CSS sets `position: relative` on the map container, overriding `absolute inset-0`, so its height is 0. Keep the map `div` inside an `absolute inset-0` wrapper with `h-full w-full`.
+
+**TypeScript: cannot find namespace `GeoJSON`**
+Mapbox's types use the global `GeoJSON` namespace. `@types/geojson` is installed and `tsconfig.json` has `"allowUmdGlobalAccess": true`.
+
+**Address autocomplete picks the wrong city (e.g. Brooklyn instead of Manhattan)**
+Expected for ambiguous addresses; pick from the suggestion list. Results are biased to the user's location (`proximity=ip`).
+
+## Commutes
+
+**Next.js dev overlay: `Commute lookup failed (transit): "Missing GOOGLE_MAPS_API_KEY"`**
+Add the key to `.env.local`. Until then listings and walk/drive times still work.
+
+**Transit times missing but no error**
+Google quota reached for the day, or no transit route ("no route" is cached for 30 days). Check Routes API → Quotas.
+
+**Commute times don't show at all**
+They only load for logged-in users, only with an office address searched, only for the 48 closest results.
+
+## Live updates
+
+**Status line stuck on "Someone else is refreshing this area"**
+Another refresh claimed it within the last 2 minutes. It updates when that finishes; claims expire after 2 minutes if a refresh crashed.
+
+**Other open maps don't update**
+Check Supabase → Realtime settings still allow public channels. The server sends via `channel.httpSend` on channel `listings`, event `area_refreshed`.
+
+**Listing count jumped without me refreshing**
+Probably correct: a search somewhere overlapping your area triggered a refresh (for example a 10-mile search), and your page reloaded its results live.
