@@ -116,3 +116,13 @@ Happened when only **one** listing in an area still needed a commute time: 1 hom
 
 ## "Contact on Zillow" opened a different home
 RentCast listings often aren't on Zillow. Zillow's address link (`/homes/<address>_rb/`) then silently redirects to the closest thing it has: another unit in the building, or a random search page. Replaced with "Find this listing online", a Google search for the exact street + unit (`findListingUrl`).
+
+## Google keys: which restriction goes on which key
+Two Google keys, set up differently. Mixing them up breaks things:
+
+| Key | Application restrictions | API restrictions |
+|---|---|---|
+| `GOOGLE_MAPS_API_KEY` (server, transit times) | **None** (server calls come from no website, so a Websites restriction makes Google answer `ACCESS_DENIED`) | **Routes API** only |
+| `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` (3D view) | **Websites**: `http://localhost:3000/*`, `https://apartment-insider.vercel.app/*` | **Maps JavaScript API** only |
+
+How to test the browser key is really locked: load a normal 2D Google map with it from an address NOT on the list (e.g. a page served on `127.0.0.1:8765`). It must fail with `RefererNotAllowedMapError`. Don't test with the 3D map: it doesn't report key errors to the page, so even a fake key looks "accepted".
