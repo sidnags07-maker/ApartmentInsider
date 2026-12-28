@@ -27,6 +27,7 @@ cp .env.example .env.local
 | `RENTCAST_API_KEY` | RentCast dashboard → API → API Keys | **Yes** |
 | `NEXT_PUBLIC_MAPBOX_TOKEN` | Mapbox → Account → Tokens → Default public token (`pk.`) | No (public tokens are made for browsers) |
 | `NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY` | Google Cloud → Credentials → **a second API key** for the photorealistic 3D listing view. Restrict it: *Application restrictions* = Websites → `http://localhost:3000/*` (add the real domain at deploy); *API restrictions* = **Maps JavaScript API** only. Optional: without it listings use the Mapbox 3D view. | No (browser key, locked to your site) |
+| `GOOGLE_TRANSIT_MONTHLY_LIMIT` | Optional. Max transit lookups (home-office pairs) per month (default 9000); after that, listings show without a transit time. | No |
 | `GOOGLE_3D_MONTHLY_LIMIT` | Optional. Max Google 3D map loads per month (default 1000); after that, Mapbox 3D. | No |
 | `GOOGLE_MAPS_API_KEY` | Google Cloud → Credentials (see section 6) | **Yes** |
 | `RESEND_API_KEY`, `MAIL_FROM` | Optional. Real email sending (verification codes). Needs a domain verified in Resend. Without them, development writes emails to `.data/dev-mail.log`. | **Key: yes** |
@@ -56,6 +57,7 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    | 010 | `20261226020000_listing_reports.sql` | Report a listing; 3 reports hide it (`listings.hidden`) |
    | 011 | `20261226030000_reviews_verification.sql` | .edu verification tables, review rules, building-level reviews + ratings |
    | 012 | `20261227000000_listing_source_details.sql` | MLS number, agent website and brokerage name on listings |
+   | 013 | `20261228000000_security_hardening.sql` | Locks listing columns, transit cap, stricter code limits. **Run before deploying the code that uses it.** |
 
    Check each one says "Success". If one fails, fix it before running the next (see DATABASE.md for what each creates).
 

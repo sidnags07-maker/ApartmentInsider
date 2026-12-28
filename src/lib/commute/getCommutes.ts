@@ -18,6 +18,9 @@ export function modesFor(hasCar: boolean): Mode[] {
   return hasCar ? ["drive", "walk"] : ["transit", "walk"];
 }
 
+// Google bills transit per home-office pair ("element"). Stay under the free 10,000 a month.
+const TRANSIT_MONTHLY_LIMIT = Number(process.env.GOOGLE_TRANSIT_MONTHLY_LIMIT ?? 9000);
+
 // 3 decimals of a degree is about 110 m. Two people at the same office building
 // type slightly different addresses but land on the same cache key.
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -62,6 +65,15 @@ export async function getCommutes(homes: Home[], office: Point, modes: Mode[]): 
 
       for (let i = 0; i < missing.length; i += size) {
         const batch = missing.slice(i, i + size);
+        if (mode === "transit") {
+          // Take the units from this month's budget first. Limit reached (or the check
+          // failed): skip Google. Listings still show, just without a transit time.
+          const { data: allowed, error: capError } = await admin.rpc("claim_api_units", {
+            p_provider: "google_transit", p_units: batch.length, p_monthly_limit: TRANSIT_MONTHLY_LIMIT,
+          });
+          if (capError) console.error("claim_api_units failed:", capError.message);
+          if (!allowed) return;
+        }
         let legs: Leg[];
         try {
           legs = mode === "transit"

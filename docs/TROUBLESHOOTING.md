@@ -117,6 +117,12 @@ Happened when only **one** listing in an area still needed a commute time: 1 hom
 ## "Contact on Zillow" opened a different home
 RentCast listings often aren't on Zillow. Zillow's address link (`/homes/<address>_rb/`) then silently redirects to the closest thing it has: another unit in the building, or a random search page. Replaced with "Find this listing online", a Google search for the exact street + unit (`findListingUrl`).
 
+## "permission denied for table listings" when saving a sublet
+Users may only write the `listings` columns granted in migration 013. If the sublet form gets a new field, add that column to the `grant insert (...)` in a new migration. The same goes for `grant update (...)` if editing is added.
+
+## Transit times missing, or .edu codes fail with "Couldn't create a code"
+Migration 013 may not have run (the server log says the function can't be found). If only transit is missing, the monthly cap may be reached: `select * from api_usage where provider = 'google_transit';`
+
 ## Google keys: which restriction goes on which key
 Two Google keys, set up differently. Mixing them up breaks things:
 

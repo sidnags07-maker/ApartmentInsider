@@ -86,6 +86,9 @@ Primary key `(provider, month)`, `requests`. RLS on, no policies: server only.
 | `search_listings(p_lat, p_lng, p_radius_m, p_max_price?, p_min_beds?, p_limit=500, p_sublets_only=false)` | anon, authenticated, service_role | Active listings within the radius, filtered, nearest first, max 1000, with sublet dates and the cover photo path. `security invoker` so RLS applies. |
 | `mark_stale_rentcast_listings(p_lat, p_lng, p_radius_m, p_synced_before)` | service_role | Marks RentCast listings in the circle that weren't seen in this sync as `removed`. Only called when the fetch was complete. |
 | `claim_api_request(p_provider, p_monthly_limit)` | service_role | Atomically adds 1 to this month's counter if under the limit. Returns true/false. One statement, so it can't overshoot. |
+| `claim_api_units(p_provider, p_units, p_monthly_limit)` | service_role | Same, for many units at once (all or nothing). Used for Google transit, billed per home-office pair. |
+| `claim_edu_attempt(p_user_id, p_max_attempts)` | service_role | Uses up one verification try and returns the code hash to compare. No row = expired or no tries left. |
+| `claim_edu_send(p_user_id, p_email, p_code_hash, p_valid_minutes, p_wait_seconds, p_max_per_day)` | service_role | Saves a new code only if the sending limits allow it. Returns true/false. |
 | `area_status(p_lat, p_lng, p_radius_m, p_ttl_hours)` | service_role | `fresh` / `busy` / `stale` for a search circle (250 m slack) |
 | `begin_area_refresh(...)` | service_role | Takes an advisory lock, checks status, claims the area. Returns `claimed`, `fresh` or `busy`. |
 | `building_reviews(p_listing_id)` | anon, authenticated | All reviews of listings within 15 m (same building), verified reviewers first, with first name, badge, school domain, `is_mine`, `this_unit`. `security definer` (reads rented/hidden listings' locations and reviewer first names only). |
@@ -105,7 +108,7 @@ Postgres lets everyone execute new functions by default, so every server-only fu
 |---|---|---|
 | profiles | logged-in users | yourself (update) |
 | workplaces | yourself | yourself |
-| listings | everyone (active only); owners see their own in any status | users insert/update/delete their own **sublets** only; RentCast rows only via the server |
+| listings | everyone (active only); owners see their own in any status | users insert/delete their own **sublets** only, and may update only `status` (column grants, migration 013, so a reported listing can't be un-hidden by its owner); RentCast rows only via the server |
 | listing_photos | everyone | the listing's owner |
 | commute_cache | everyone | server only |
 | reviews | everyone | yourself |
@@ -129,6 +132,7 @@ The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
 | `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
 | `20261226030000_reviews_verification.sql` | `profiles.school_domain/edu_verified_at`; `edu_verifications`; `edu_verified_emails`; review checks + no self-review; `building_reviews`, `building_ratings` |
 | `20261227000000_listing_source_details.sql` | `listings.mls_number`, `mls_name`, `agent_website`, `office_name` (RentCast details for reaching the original listing) |
+| `20261228000000_security_hardening.sql` | Column grants on `listings`; `claim_api_units`, `claim_edu_attempt`, `claim_edu_send` |
 | `20261226020000_listing_reports.sql` | `listings.hidden`; public read policy changed to `active and not hidden`; `listing_reports`; auto-hide trigger |
 | `20261226010000_messaging.sql` | `conversations.last_message_at` + trigger; `conversation_reads`; `unread_conversation_count()`; `messages` added to Realtime |
 | `20261226000000_sublets.sql` | `listings.description`; `listing-photos` bucket + storage policies; `search_listings` recreated with sublet columns, cover photo, `p_sublets_only` |

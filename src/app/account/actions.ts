@@ -49,32 +49,22 @@ export async function sendEduCode(rawEmail: string): Promise<Result> {
   const { data: used } = await admin.from("edu_verified_emails").select("user_id").eq("email", email).maybeSingle();
   if (used && used.user_id !== userId) return { ok: false, error: "That school email already verified another account." };
 
-  // Rate limits: one code per minute, five per day.
-  const { data: pending } = await admin.from("edu_verifications").select("*").eq("user_id", userId).maybeSingle();
-  const now = new Date();
-  let sentToday = 0;
-  if (pending) {
-    const last = new Date(pending.last_sent_at);
-    if (now.getTime() - last.getTime() < RESEND_AFTER_SECONDS * 1000) {
-      return { ok: false, error: "Wait a minute before asking for another code." };
-    }
-    sentToday = last.toDateString() === now.toDateString() ? pending.sent_today : 0;
-    if (sentToday >= MAX_SENDS_PER_DAY) return { ok: false, error: "Too many codes today. Try again tomorrow." };
-  }
-
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0"); // crypto-random, not Math.random
-  const { error } = await admin.from("edu_verifications").upsert({
-    user_id: userId,
-    email,
-    code_hash: hashCode(userId, code),
-    expires_at: new Date(now.getTime() + CODE_MINUTES * 60_000).toISOString(),
-    attempts: 0,
-    sent_today: sentToday + 1,
-    last_sent_at: now.toISOString(),
+  // Rate limits: one code per minute, five per day. The database checks the limits and
+  // saves the code in ONE step, so requests sent at the same instant can't slip past.
+  const { data: allowed, error } = await admin.rpc("claim_edu_send", {
+    p_user_id: userId, p_email: email, p_code_hash: hashCode(userId, code),
+    p_valid_minutes: CODE_MINUTES, p_wait_seconds: RESEND_AFTER_SECONDS, p_max_per_day: MAX_SENDS_PER_DAY,
   });
   if (error) {
     console.error("sendEduCode:", error.message);
     return { ok: false, error: "Couldn't create a code. Try again." };
+  }
+  if (!allowed) {
+    // Only to pick the right message; the decision was already made above.
+    const { data: last } = await admin.from("edu_verifications").select("last_sent_at").eq("user_id", userId).maybeSingle();
+    const tooSoon = last && Date.now() - new Date(last.last_sent_at).getTime() < RESEND_AFTER_SECONDS * 1000;
+    return { ok: false, error: tooSoon ? "Wait a minute before asking for another code." : "Too many codes today. Try again tomorrow." };
   }
 
   try {
@@ -97,17 +87,23 @@ export async function verifyEduCode(rawCode: string): Promise<Result> {
   if (code.length !== 6) return { ok: false, error: "Enter the 6-digit code." };
 
   const admin = createAdminClient();
-  const { data: pending } = await admin.from("edu_verifications").select("*").eq("user_id", userId).maybeSingle();
-  if (!pending) return { ok: false, error: "Ask for a code first." };
-  if (new Date(pending.expires_at) < new Date()) return { ok: false, error: "That code expired. Ask for a new one." };
-  if (pending.attempts >= MAX_ATTEMPTS) return { ok: false, error: "Too many wrong tries. Ask for a new code." };
+  // Use up one try BEFORE checking the code, in one database step. Counting afterwards
+  // would let many guesses sent at the same instant all see "0 tries used".
+  const { data: claimed, error: attemptError } = await admin
+    .rpc("claim_edu_attempt", { p_user_id: userId, p_max_attempts: MAX_ATTEMPTS })
+    .maybeSingle();
+  if (attemptError) {
+    console.error("verifyEduCode:", attemptError.message);
+    return { ok: false, error: "Couldn't check the code. Try again." };
+  }
+  if (!claimed) return { ok: false, error: "That code expired or had too many wrong tries. Ask for a new one." };
+  const pending = claimed as { email: string; code_hash: string; attempts: number };
 
   // Constant-time comparison: doesn't leak how many characters matched through timing.
   const expected = Buffer.from(pending.code_hash, "hex");
   const actual = Buffer.from(hashCode(userId, code), "hex");
   if (!timingSafeEqual(expected, actual)) {
-    await admin.from("edu_verifications").update({ attempts: pending.attempts + 1 }).eq("user_id", userId);
-    const left = MAX_ATTEMPTS - pending.attempts - 1;
+    const left = MAX_ATTEMPTS - pending.attempts; // attempts already includes this one
     return { ok: false, error: left > 0 ? `Wrong code. ${left} tries left.` : "Wrong code. Ask for a new one." };
   }
 

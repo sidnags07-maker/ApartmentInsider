@@ -5,7 +5,7 @@
 | Service | Free allowance | What we use it for | Guard |
 |---|---|---|---|
 | RentCast | 50 requests/month (Developer plan), 500 listings per request | Listings | `api_usage` counter: the app stops at `RENTCAST_MONTHLY_LIMIT` (default 40); the manual script stops at 50 |
-| Google Routes | ~10,000 Compute Route Matrix elements/month (Essentials) | Transit times | Login-only, 48 closest results, 30-day cache, key restricted to Routes API, daily quota + $5 budget alert in Google Cloud |
+| Google Routes | ~10,000 Compute Route Matrix elements/month (Essentials) | Transit times | `api_usage` counter `google_transit`: stops at `GOOGLE_TRANSIT_MONTHLY_LIMIT` (default 9000). Login-only, 48 closest results, 30-day cache, key restricted to Routes API, daily quota + $5 budget alert in Google Cloud |
 | Mapbox | ~100k matrix elements, generous map loads and geocoding | Map, autocomplete, drive/walk times | Same cache + limits as above |
 | Supabase | Free plan (pauses instead of charging) | Database, auth, realtime | n/a |
 
@@ -87,7 +87,10 @@ To send real email: buy a domain, verify it in Resend, set `RESEND_API_KEY` and 
 - **"I have a car"** lives in the URL only; it isn't saved to the profile yet.
 - **Walk to nearest stop, Walk Score** not implemented yet.
 - **Realtime** listens to every refresh nationwide and filters by circle overlap in the browser. Fine now; per-region channels would scale better.
-- **Not deployed yet.**
+- **Deleting and reposting** gets around a hidden listing: a new post starts with no reports.
+- **No spam limits yet** on messages, sublets or reviews.
+- **Active listings can be bulk-downloaded** through the public Supabase API, including agent contact details.
+- **The transit cap is shared**, so one heavy user could use up the month for everyone (it costs nothing extra).
 
 ## Before committing
 

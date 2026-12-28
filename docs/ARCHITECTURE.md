@@ -201,7 +201,9 @@ Rules (`src/app/reviews/actions.ts` + RLS): logged in, 1 to 5 stars, 20 to 2000 
 - User text (descriptions) is rendered as plain text by React, never as HTML.
 - `/api/refresh-area`: requires JSON content type (blocks cross-site form posts), requires login, validates numbers, hides internal errors.
 - Secrets only in `.env.local` / host env vars; `.data/` (licensed RentCast data) is git-ignored.
-- Paid APIs: database-enforced monthly RentCast budget, Google quota + budget alert, commute lookups capped and login-only.
+- Browser protections (`next.config.ts` headers): no other site can frame our pages, no file-type guessing, only our domain is sent as referrer, no camera/mic/location access.
+- Verification codes: tries and sends are counted in one database statement, so simultaneous requests can't get past the limits.
+- Paid APIs: database-enforced monthly budgets for RentCast, Google transit and Google 3D, Google quota + budget alert, commute lookups capped and login-only.
 
 ## Key decisions
 
