@@ -87,8 +87,8 @@ To send real email: buy a domain, verify it in Resend, set `RESEND_API_KEY` and 
 - **"I have a car"** lives in the URL only; it isn't saved to the profile yet.
 - **Walk to nearest stop, Walk Score** not implemented yet.
 - **Realtime** listens to every refresh nationwide and filters by circle overlap in the browser. Fine now; per-region channels would scale better.
-- **Deleting and reposting** gets around a hidden listing: a new post starts with no reports.
-- **No spam limits yet** on messages, sublets or reviews.
+- **Spam limits are per account**, so someone with many accounts gets many allowances. Photo uploads have a size limit but no daily limit.
+- **Hidden listings need you to review them.** The owner can't post or delete until you un-hide or remove it, and three fake accounts could cause that. Nothing alerts you yet: run the "Reported listings" query in DATABASE.md now and then.
 - **Active listings can be bulk-downloaded** through the public Supabase API, including agent contact details.
 - **The transit cap is shared**, so one heavy user could use up the month for everyone (it costs nothing extra).
 

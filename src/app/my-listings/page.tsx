@@ -20,7 +20,7 @@ export default async function MyListingsPage() {
 
   const { data: listings } = await supabase
     .from("listings")
-    .select("id, address, price_monthly, bedrooms, status, available_from, available_to, created_at, listing_photos (url, position)")
+    .select("id, address, price_monthly, bedrooms, status, hidden, available_from, available_to, created_at, listing_photos (url, position)")
     .eq("owner_id", userId)
     .neq("status", "removed")
     .order("created_at", { ascending: false });
@@ -52,8 +52,8 @@ export default async function MyListingsPage() {
                     <Link href={`/listings/${l.id}`} className="font-semibold hover:underline">
                       ${l.price_monthly.toLocaleString()}/mo · {bedsLabel(l.bedrooms)}
                     </Link>
-                    <span className={`badge ${l.status === "active" ? "bg-emerald-100 text-emerald-800" : "bg-surface text-muted ring-1 ring-border"}`}>
-                      {l.status === "active" ? "Live" : "Rented"}
+                    <span className={`badge ${l.hidden ? "bg-amber-100 text-amber-900" : l.status === "active" ? "bg-emerald-100 text-emerald-800" : "bg-surface text-muted ring-1 ring-border"}`}>
+                      {l.hidden ? "Hidden: under review" : l.status === "active" ? "Live" : "Rented"}
                     </span>
                   </div>
                   <p className="truncate text-sm text-muted">{l.address}</p>

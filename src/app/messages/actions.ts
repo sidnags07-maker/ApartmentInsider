@@ -4,6 +4,7 @@
 // else's conversation.
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { limitMessage } from "@/lib/limits";
 import { MAX_MESSAGE, type ChatMessage } from "@/lib/messages";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,7 +17,8 @@ async function currentUser() {
 
 // "Message the poster" button. Reuses the existing conversation if there is one
 // (one conversation per renter per listing), then opens it.
-export async function startConversation(listingId: string) {
+// Returns an error message to show under the button; on success it redirects.
+export async function startConversation(listingId: string): Promise<string | null> {
   const { supabase, userId } = await currentUser();
   if (!userId) redirect("/login");
   if (!UUID.test(listingId)) throw new Error("Invalid listing");
@@ -43,6 +45,8 @@ export async function startConversation(listingId: string) {
       .insert({ listing_id: listingId, renter_id: userId, owner_id: listing.owner_id })
       .select("id")
       .single();
+    const limited = limitMessage(error, "new conversations");
+    if (limited) return limited;
     if (error || !created) {
       console.error("startConversation:", error?.message);
       throw new Error("Couldn't start the conversation");
@@ -69,6 +73,8 @@ export async function sendMessage(
     .insert({ conversation_id: conversationId, sender_id: userId, body: text })
     .select("id, conversation_id, sender_id, body, sent_at")
     .single();
+  const limited = limitMessage(error, "messages");
+  if (limited) return { ok: false, error: limited };
   if (error || !data) {
     console.error("sendMessage:", error?.message);
     return { ok: false, error: "Couldn't send. Try again." };

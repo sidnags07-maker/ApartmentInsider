@@ -120,6 +120,9 @@ RentCast listings often aren't on Zillow. Zillow's address link (`/homes/<addres
 ## "permission denied for table listings" when saving a sublet
 Users may only write the `listings` columns granted in migration 013. If the sublet form gets a new field, add that column to the `grant insert (...)` in a new migration. The same goes for `grant update (...)` if editing is added.
 
+## "You've reached today's limit" while testing
+Daily limits reset at midnight UTC. To reset yours now: `delete from daily_actions where user_id = '<your id>';`
+
 ## Transit times missing, or .edu codes fail with "Couldn't create a code"
 Migration 013 may not have run (the server log says the function can't be found). If only transit is missing, the monthly cap may be reached: `select * from api_usage where provider = 'google_transit';`
 

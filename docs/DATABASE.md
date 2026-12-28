@@ -78,6 +78,9 @@ Primary key `(center_lat, center_lng, radius_m)`, plus `last_fetched_at`, `listi
 ### `api_usage`: monthly API request counter
 Primary key `(provider, month)`, `requests`. RLS on, no policies: server only.
 
+### `daily_actions`: spam limits
+Primary key `(user_id, action, day)`, `count`. `action` in `message|conversation|sublet|review`, `day` in UTC. RLS on, no policies: server only. A separate counter, because counting rows could be dodged by posting and deleting.
+
 ## Functions
 
 | Function | Who can run it | What it does |
@@ -89,6 +92,8 @@ Primary key `(provider, month)`, `requests`. RLS on, no policies: server only.
 | `claim_api_units(p_provider, p_units, p_monthly_limit)` | service_role | Same, for many units at once (all or nothing). Used for Google transit, billed per home-office pair. |
 | `claim_edu_attempt(p_user_id, p_max_attempts)` | service_role | Uses up one verification try and returns the code hash to compare. No row = expired or no tries left. |
 | `claim_edu_send(p_user_id, p_email, p_code_hash, p_valid_minutes, p_wait_seconds, p_max_per_day)` | service_role | Saves a new code only if the sending limits allow it. Returns true/false. |
+| `enforce_daily_limit(action, limit, user column)` | trigger | After each insert on messages (200/day), conversations (20), user sublets (5), reviews (5): counts it, or refuses with `daily_limit` (HTTP 429). Skips our own server. |
+| `block_post_while_hidden()` | trigger | Refuses a new sublet (`hidden_listing`, HTTP 403) while the owner has a hidden one |
 | `area_status(p_lat, p_lng, p_radius_m, p_ttl_hours)` | service_role | `fresh` / `busy` / `stale` for a search circle (250 m slack) |
 | `begin_area_refresh(...)` | service_role | Takes an advisory lock, checks status, claims the area. Returns `claimed`, `fresh` or `busy`. |
 | `building_reviews(p_listing_id)` | anon, authenticated | All reviews of listings within 15 m (same building), verified reviewers first, with first name, badge, school domain, `is_mine`, `this_unit`. `security definer` (reads rented/hidden listings' locations and reviewer first names only). |
@@ -108,7 +113,7 @@ Postgres lets everyone execute new functions by default, so every server-only fu
 |---|---|---|
 | profiles | logged-in users | yourself (update) |
 | workplaces | yourself | yourself |
-| listings | everyone (active only); owners see their own in any status | users insert/delete their own **sublets** only, and may update only `status` (column grants, migration 013, so a reported listing can't be un-hidden by its owner); RentCast rows only via the server |
+| listings | everyone (active only); owners see their own in any status | users insert/delete their own **sublets** only, and may update only `status` (column grants, migration 013, so a reported listing can't be un-hidden by its owner). Hidden listings can't be deleted by their owner (014); RentCast rows only via the server |
 | listing_photos | everyone | the listing's owner |
 | commute_cache | everyone | server only |
 | reviews | everyone | yourself |
@@ -132,6 +137,7 @@ The secret key (`admin.ts`) bypasses RLS, which is why it's server-only.
 | `20261225050000_live_refresh.sql` | `api_usage`, `claim_api_request`, `refresh_started_at`, `area_status`, `begin_area_refresh`, `expire_unconfirmed_listings` |
 | `20261226030000_reviews_verification.sql` | `profiles.school_domain/edu_verified_at`; `edu_verifications`; `edu_verified_emails`; review checks + no self-review; `building_reviews`, `building_ratings` |
 | `20261227000000_listing_source_details.sql` | `listings.mls_number`, `mls_name`, `agent_website`, `office_name` (RentCast details for reaching the original listing) |
+| `20261228010000_daily_limits.sql` | `daily_actions`; daily limit triggers; no posting or deleting while a listing is hidden |
 | `20261228000000_security_hardening.sql` | Column grants on `listings`; `claim_api_units`, `claim_edu_attempt`, `claim_edu_send` |
 | `20261226020000_listing_reports.sql` | `listings.hidden`; public read policy changed to `active and not hidden`; `listing_reports`; auto-hide trigger |
 | `20261226010000_messaging.sql` | `conversations.last_message_at` + trigger; `conversation_reads`; `unread_conversation_count()`; `messages` added to Realtime |
@@ -155,6 +161,19 @@ select city, state, count(*) from public.listings where status = 'active' group 
 select l.address, l.hidden, count(*) as reports, array_agg(r.reason) as reasons
 from public.listing_reports r join public.listings l on l.id = r.listing_id
 group by l.id order by reports desc;
+
+-- Un-hide a listing after reviewing it (also lets its owner post and delete again).
+-- Clear its reports too, or the next single report hides it again.
+delete from public.listing_reports where listing_id = '...';
+update public.listings set hidden = false where id = '...';
+
+-- Who is most active today
+select * from public.daily_actions where day = (now() at time zone 'utc')::date order by count desc limit 20;
+
+-- Change a daily limit (example: messages to 300)
+drop trigger limit_messages on public.messages;
+create trigger limit_messages after insert on public.messages
+  for each row execute function public.enforce_daily_limit('message', '300', 'sender_id');
 
 -- Commute cache size by mode
 select mode, count(*), count(*) filter (where minutes is null) as no_route from public.commute_cache group by 1;

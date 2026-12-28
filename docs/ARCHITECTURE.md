@@ -203,6 +203,7 @@ Rules (`src/app/reviews/actions.ts` + RLS): logged in, 1 to 5 stars, 20 to 2000 
 - Secrets only in `.env.local` / host env vars; `.data/` (licensed RentCast data) is git-ignored.
 - Browser protections (`next.config.ts` headers): no other site can frame our pages, no file-type guessing, only our domain is sent as referrer, no camera/mic/location access.
 - Verification codes: tries and sends are counted in one database statement, so simultaneous requests can't get past the limits.
+- Spam: daily per-person limits enforced by database triggers (`daily_actions`), so calling the API directly can't skip them. `src/lib/limits.ts` turns refusals into readable messages. Owners of a hidden listing can't post, or delete it, until it's reviewed.
 - Paid APIs: database-enforced monthly budgets for RentCast, Google transit and Google 3D, Google quota + budget alert, commute lookups capped and login-only.
 
 ## Key decisions

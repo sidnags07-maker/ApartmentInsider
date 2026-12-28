@@ -58,6 +58,7 @@ Write values with no spaces or quotes: `KEY=value`. (Pasting often adds a leadin
    | 011 | `20261226030000_reviews_verification.sql` | .edu verification tables, review rules, building-level reviews + ratings |
    | 012 | `20261227000000_listing_source_details.sql` | MLS number, agent website and brokerage name on listings |
    | 013 | `20261228000000_security_hardening.sql` | Locks listing columns, transit cap, stricter code limits. **Run before deploying the code that uses it.** |
+   | 014 | `20261228010000_daily_limits.sql` | Daily limits on messages, conversations, sublets and reviews |
 
    Check each one says "Success". If one fails, fix it before running the next (see DATABASE.md for what each creates).
 

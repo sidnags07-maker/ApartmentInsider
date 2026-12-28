@@ -3,6 +3,7 @@
 // not just through our forms, so EVERY action checks who is logged in and validates
 // every field itself. The database's RLS rules are a second safety net.
 import { createClient } from "@/lib/supabase/server";
+import { limitMessage } from "@/lib/limits";
 import { broadcastAreaChanged } from "@/lib/broadcast";
 import { MAX_PHOTOS, PHOTO_BUCKET } from "@/lib/photos";
 
@@ -95,6 +96,8 @@ export async function createSublet(input: SubletInput): Promise<Result> {
     property_type: "Sublet",
     status: "active",
   });
+  const limited = limitMessage(error, "new sublets");
+  if (limited) return { ok: false, error: limited };
   if (error) {
     console.error("createSublet:", error.message);
     return { ok: false, error: "Couldn't save the listing. Try again." };
@@ -138,11 +141,13 @@ export async function deleteSublet(id: string): Promise<Result> {
 
   const { data: listing } = await supabase
     .from("listings")
-    .select("lat, lng, listing_photos (url)")
+    .select("lat, lng, hidden, listing_photos (url)")
     .eq("id", id)
     .eq("owner_id", userId)
     .single();
   if (!listing) return { ok: false, error: "Listing not found." };
+  // RLS refuses this too, but silently, and we would already have deleted the photos.
+  if (listing.hidden) return { ok: false, error: "This listing was hidden after several reports, so it can't be deleted until it's been reviewed." };
 
   // Delete the photo files too, or they'd sit in storage forever.
   const paths = (listing.listing_photos ?? []).map((p: { url: string }) => p.url);

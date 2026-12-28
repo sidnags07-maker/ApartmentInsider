@@ -1,6 +1,7 @@
 "use server";
 // Write / edit / delete your review. RLS: only as yourself, never on your own listing.
 import { createClient } from "@/lib/supabase/server";
+import { limitMessage } from "@/lib/limits";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -33,6 +34,8 @@ export async function saveReview(input: {
     { listing_id: listingId, user_id: userId, rating, body: text, stayed_from: stayedFrom, stayed_to: stayedTo, updated_at: new Date().toISOString() },
     { onConflict: "listing_id,user_id" } // one review per person per listing: editing replaces it
   );
+  const limited = limitMessage(error, "reviews");
+  if (limited) return { ok: false, error: limited };
   if (error) {
     console.error("saveReview:", error.message);
     // RLS blocks reviewing your own listing.
